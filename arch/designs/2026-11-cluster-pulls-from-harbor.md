@@ -2,7 +2,7 @@
 
 - **Status:** Agreed, in progress (step 2 not yet run)
 - **Author / date:** vishwas + Claude / 2026-11-14
-- **Related:** [ADR 0001](../adr/0001-run-harbor-over-plain-http-on-a-dedicated-vm.md), [Harbor runbook](../../mcp-agents/tool-box/harbour/runbook.md) §3–4, [kubespray-vars.yml](../../mcp-agents/tool-box/semaphore/playbooks-library/kubernetes/inventories/proxmox01/kubespray-vars.yml)
+- **Related:** [ADR 0001](../adr/0001-run-harbor-over-plain-http-on-a-dedicated-vm.md), [Harbor runbook](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/harbour/runbook.md) §3–4, [kubespray-vars.yml](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/semaphore/playbooks-library/kubernetes/inventories/proxmox01/kubespray-vars.yml)
 
 ## 1. Summary
 

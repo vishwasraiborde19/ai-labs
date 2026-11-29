@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-13
-- **Related:** [longhorn](../../mcp-agents/tool-box/kube/longhorn/), [nfs-installer](../../mcp-agents/tool-box/nfs/nfs-installer/), [cluster inventory](../../mcp-agents/tool-box/semaphore/playbooks-library/kubernetes/inventories/proxmox01/hosts.yaml)
+- **Related:** [longhorn](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/kube/longhorn), [nfs-installer](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/nfs/nfs-installer), [cluster inventory](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/semaphore/playbooks-library/kubernetes/inventories/proxmox01/hosts.yaml)
 
 ## Context
 

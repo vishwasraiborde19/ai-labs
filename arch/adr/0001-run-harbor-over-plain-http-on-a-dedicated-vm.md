@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-14
-- **Related:** [registry playbook](../../mcp-agents/tool-box/semaphore/playbooks-library/registry/harbor.yml), [Harbor runbook](../../mcp-agents/tool-box/harbour/runbook.md), [design: cluster pulls from Harbor](../designs/2026-11-cluster-pulls-from-harbor.md)
+- **Related:** [registry playbook](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/semaphore/playbooks-library/registry/harbor.yml), [Harbor runbook](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/harbour/runbook.md), [design: cluster pulls from Harbor](../designs/2026-11-cluster-pulls-from-harbor.md)
 
 ## Context
 

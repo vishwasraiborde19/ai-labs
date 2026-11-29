@@ -123,7 +123,7 @@ All node and VM changes go through Semaphore playbooks from this repo
 
 ```mermaid
 flowchart TB
-    repo["GitHub ai-labs<br/>mcp-agents/tool-box/semaphore/playbooks-library"]
+    repo["GitHub dev-ops<br/>infra-installers/semaphore/playbooks-library"]
     subgraph SEM["Semaphore 192.168.1.42 (project 2)"]
         t1["Kubespray: deploy / converge"]
         t2["Kubespray: add workers"]
@@ -198,22 +198,22 @@ flowchart TB
 | System | Address | Role | Managed by |
 |---|---|---|---|
 | GitHub `ai-labs` | github.com/vishwasraiborde19/ai-labs | source of truth; Semaphore and Jenkins pull from it | — |
-| Semaphore UI 2.19 | http://192.168.1.42:3000 | runs Ansible: kubespray, Harbor; PostgreSQL inside | [semaphore-installer](../mcp-agents/tool-box/semaphore/semaphore-installer/), [admin runbook](../mcp-agents/tool-box/semaphore/admin/runbooks.md) |
+| Semaphore UI 2.19 | http://192.168.1.42:3000 | runs Ansible: kubespray, Harbor; PostgreSQL inside | [semaphore-installer](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/semaphore/semaphore-installer), [admin runbook](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/semaphore/admin/runbooks.md) |
 | Installer VM | 192.168.1.44 | kubectl/helm to the cluster, Jib builds (no Docker) | manual |
 | Jenkins | **unverified** (not in catalog) | builds infra-canary, pushes to Docker Hub | [Jenkinsfile](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-canary/Jenkinsfile) |
 | Docker Hub | `vishwasraiborde19/infra-canary-img` | image the cluster runs for infra-canary today | Jenkins |
-| Harbor v2.15.5 + Trivy | http://192.168.1.173 (HTTP) | private registry; project `infracanary` | [registry playbook](../mcp-agents/tool-box/semaphore/playbooks-library/registry/), [runbook](../mcp-agents/tool-box/harbour/runbook.md) |
-| Control plane | 192.168.1.20, .21, .51 | apiserver :6443, etcd; schedulable | [kubespray inventory](../mcp-agents/tool-box/semaphore/playbooks-library/kubernetes/) |
+| Harbor v2.15.5 + Trivy | http://192.168.1.173 (HTTP) | private registry; project `infracanary` | [registry playbook](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/semaphore/playbooks-library/registry), [runbook](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/harbour/runbook.md) |
+| Control plane | 192.168.1.20, .21, .51 | apiserver :6443, etcd; schedulable | [kubespray inventory](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/semaphore/playbooks-library/kubernetes) |
 | Workers | 192.168.1.104, .198, .142 | workloads | kubespray |
-| nas-server | 192.168.1.13 | Longhorn storage-only node + NFS server | [nfs-installer](../mcp-agents/tool-box/nfs/nfs-installer/), [longhorn](../mcp-agents/tool-box/kube/longhorn/) |
-| Longhorn 1.12.2 UI | http://192.168.1.240 | volumes, replicas, snapshots | [longhorn](../mcp-agents/tool-box/kube/longhorn/) |
-| cluster-monitoring | namespace `monitoring` | kube-prometheus-stack 93.3.0 → central Prometheus | [cluster-monitoring](../mcp-agents/tool-box/kube/cluster-monitoring/) |
+| nas-server | 192.168.1.13 | Longhorn storage-only node + NFS server | [nfs-installer](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/nfs/nfs-installer), [longhorn](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/kube/longhorn) |
+| Longhorn 1.12.2 UI | http://192.168.1.240 | volumes, replicas, snapshots | [longhorn](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/kube/longhorn) |
+| cluster-monitoring | namespace `monitoring` | kube-prometheus-stack 93.3.0 → central Prometheus | [cluster-monitoring](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/kube/cluster-monitoring) |
 | platform-config-server | LB 192.168.1.231:9001 | Spring Cloud Config (ns `platform`) | platform-cloud2 repo |
 | platform-discovery-server | LB 192.168.1.232:8761 | Eureka (ns `platform`) | platform-cloud2 repo |
 | nginx (test) | LB 192.168.1.230 | sample deployment in `default` | — |
 | infra-canary | ClusterIP; console LB 192.168.1.241 **reserved, not applied** | delivery/storage canary + chaos console | [infra-canary](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-canary) |
-| Observability | 192.168.1.137 | Prometheus :9090, Grafana :3000, OTel :4318 | [grafana-installer](../mcp-agents/tool-box/observability-monitoring/grafana-installer/) |
-| Keycloak | https://192.168.1.143:8443 | SSO realm `lab` | [keycloak-installer](../mcp-agents/tool-box/keycloak/keycloak-installer/) |
+| Observability | 192.168.1.137 | Prometheus :9090, Grafana :3000, OTel :4318 | [grafana-installer](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/observability-monitoring/grafana-installer) |
+| Keycloak | https://192.168.1.143:8443 | SSO realm `lab` | [keycloak-installer](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/keycloak/keycloak-installer) |
 | ai-hub | 192.168.1.122 | AI tooling VM | mcp-vm-worker-agent |
 | MCP worker agents | `http://<vm>:8765/mcp` on .42 .44 .13 .137 .122 .143 | Claude Code runs commands/files/jobs on VMs | [mcp-vm-worker-agent](https://github.com/vishwasraiborde19/dev-ops/tree/main/vm-management/mcp-vm-worker-agent) |
 | Proxmox VE | https://192.168.1.30:8006, https://192.168.1.40:8006 | hypervisors for every VM | manual |

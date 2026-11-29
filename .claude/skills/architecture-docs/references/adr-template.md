@@ -41,7 +41,7 @@ Specific enough to check whether the system follows it.
 
 - **Status:** Accepted
 - **Date:** 2026-11-14
-- **Related:** `mcp-agents/tool-box/semaphore/playbooks-library/registry/harbor.yml`, `mcp-agents/tool-box/harbour/runbook.md`
+- **Related:** `infra-installers/semaphore/playbooks-library/registry/harbor.yml` (dev-ops repo), `infra-installers/harbour/runbook.md` (dev-ops repo)
 
 ## Context
 The previous Harbor (192.168.1.34) broke with its VM. The lab has no internal CA, so TLS would mean

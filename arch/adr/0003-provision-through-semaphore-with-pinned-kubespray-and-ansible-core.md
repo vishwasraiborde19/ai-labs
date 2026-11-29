@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-13
-- **Related:** [playbooks-library](../../mcp-agents/tool-box/semaphore/playbooks-library/), [kubespray.env](../../mcp-agents/tool-box/semaphore/playbooks-library/kubernetes/inventories/proxmox01/kubespray.env), [Semaphore admin runbook](../../mcp-agents/tool-box/semaphore/admin/runbooks.md)
+- **Related:** [playbooks-library](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/semaphore/playbooks-library), [kubespray.env](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/semaphore/playbooks-library/kubernetes/inventories/proxmox01/kubespray.env), [Semaphore admin runbook](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-installers/semaphore/admin/runbooks.md)
 
 ## Context
 

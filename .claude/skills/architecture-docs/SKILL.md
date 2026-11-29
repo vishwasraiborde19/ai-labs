@@ -24,7 +24,7 @@ arch/
     └── YYYY-MM-<topic>.md   design docs for things being built or proposed
 ```
 
-- **Runbooks** (how to operate one system) stay next to that system (`mcp-agents/tool-box/<system>/`);
+- **Runbooks** (how to operate one system) stay next to that system (`infra-installers/<system>/` (dev-ops repo));
   arch docs link to them instead of copying commands.
 - **Component READMEs** say what one project does and how to build/run it; `arch/` says how projects fit
   together. Link both ways.

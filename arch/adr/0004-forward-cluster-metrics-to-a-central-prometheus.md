@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-13
-- **Related:** [cluster-monitoring](../../mcp-agents/tool-box/kube/cluster-monitoring/), [grafana-installer](../../mcp-agents/tool-box/observability-monitoring/grafana-installer/)
+- **Related:** [cluster-monitoring](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/kube/cluster-monitoring), [grafana-installer](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/observability-monitoring/grafana-installer)
 
 ## Context
 

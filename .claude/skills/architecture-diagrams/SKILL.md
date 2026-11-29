@@ -20,9 +20,9 @@ trust:
 
 | Fact | Where to look |
 |---|---|
-| Cluster nodes, roles, IPs | `mcp-agents/tool-box/semaphore/playbooks-library/kubernetes/inventories/proxmox01/hosts.yaml` |
+| Cluster nodes, roles, IPs | `infra-installers/semaphore/playbooks-library/kubernetes/inventories/proxmox01/hosts.yaml` (dev-ops repo) |
 | k8s version, containerd mirrors | `.../proxmox01/kubespray-vars.yml` |
-| Other VMs (Harbor, …) | `.../playbooks-library/registry/inventories/lab/hosts.yaml`, installer READMEs under `mcp-agents/tool-box/` |
+| Other VMs (Harbor, …) | `.../playbooks-library/registry/inventories/lab/hosts.yaml`, installer READMEs under `infra-installers/` (dev-ops repo) |
 | Catalogue of systems, URLs | `command-center/src/main/resources/seed-catalog.yml` (dev-ops repo) |
 | MCP agent endpoints | `~/.claude.json` / `claude mcp list` (`http://<ip>:8765/mcp`) |
 | Live services, LB IPs, pods | `kubectl get nodes -o wide`, `kubectl get svc -A`, `kubectl -n <ns> get deploy,pvc` (via the installer MCP agent) |
