@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-13
-- **Related:** [ADR 0002](0002-keep-longhorn-data-on-a-storage-only-nas-node.md), [infra-canary](../../infra-canary/), platform-cloud2 `.kube/04|05-*`
+- **Related:** [ADR 0002](0002-keep-longhorn-data-on-a-storage-only-nas-node.md), [infra-canary](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-canary), platform-cloud2 `.kube/04|05-*`
 
 ## Context
 

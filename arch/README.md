@@ -200,7 +200,7 @@ flowchart TB
 | GitHub `ai-labs` | github.com/vishwasraiborde19/ai-labs | source of truth; Semaphore and Jenkins pull from it | — |
 | Semaphore UI 2.19 | http://192.168.1.42:3000 | runs Ansible: kubespray, Harbor; PostgreSQL inside | [semaphore-installer](../mcp-agents/tool-box/semaphore/semaphore-installer/), [admin runbook](../mcp-agents/tool-box/semaphore/admin/runbooks.md) |
 | Installer VM | 192.168.1.44 | kubectl/helm to the cluster, Jib builds (no Docker) | manual |
-| Jenkins | **unverified** (not in catalog) | builds infra-canary, pushes to Docker Hub | [Jenkinsfile](../infra-canary/Jenkinsfile) |
+| Jenkins | **unverified** (not in catalog) | builds infra-canary, pushes to Docker Hub | [Jenkinsfile](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-canary/Jenkinsfile) |
 | Docker Hub | `vishwasraiborde19/infra-canary-img` | image the cluster runs for infra-canary today | Jenkins |
 | Harbor v2.15.5 + Trivy | http://192.168.1.173 (HTTP) | private registry; project `infracanary` | [registry playbook](../mcp-agents/tool-box/semaphore/playbooks-library/registry/), [runbook](../mcp-agents/tool-box/harbour/runbook.md) |
 | Control plane | 192.168.1.20, .21, .51 | apiserver :6443, etcd; schedulable | [kubespray inventory](../mcp-agents/tool-box/semaphore/playbooks-library/kubernetes/) |
@@ -211,11 +211,11 @@ flowchart TB
 | platform-config-server | LB 192.168.1.231:9001 | Spring Cloud Config (ns `platform`) | platform-cloud2 repo |
 | platform-discovery-server | LB 192.168.1.232:8761 | Eureka (ns `platform`) | platform-cloud2 repo |
 | nginx (test) | LB 192.168.1.230 | sample deployment in `default` | — |
-| infra-canary | ClusterIP; console LB 192.168.1.241 **reserved, not applied** | delivery/storage canary + chaos console | [infra-canary](../infra-canary/) |
+| infra-canary | ClusterIP; console LB 192.168.1.241 **reserved, not applied** | delivery/storage canary + chaos console | [infra-canary](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-canary) |
 | Observability | 192.168.1.137 | Prometheus :9090, Grafana :3000, OTel :4318 | [grafana-installer](../mcp-agents/tool-box/observability-monitoring/grafana-installer/) |
 | Keycloak | https://192.168.1.143:8443 | SSO realm `lab` | [keycloak-installer](../mcp-agents/tool-box/keycloak/keycloak-installer/) |
 | ai-hub | 192.168.1.122 | AI tooling VM | mcp-vm-worker-agent |
-| MCP worker agents | `http://<vm>:8765/mcp` on .42 .44 .13 .137 .122 .143 | Claude Code runs commands/files/jobs on VMs | [mcp-vm-worker-agent](../mcp-agents/vm/mcp-vm-worker-agent/) |
+| MCP worker agents | `http://<vm>:8765/mcp` on .42 .44 .13 .137 .122 .143 | Claude Code runs commands/files/jobs on VMs | [mcp-vm-worker-agent](https://github.com/vishwasraiborde19/dev-ops/tree/main/vm-management/mcp-vm-worker-agent) |
 | Proxmox VE | https://192.168.1.30:8006, https://192.168.1.40:8006 | hypervisors for every VM | manual |
 | Old Harbor | 192.168.1.34 | **Retired** 2026-11-14 (VM broke); replaced by .173 | — |
 
@@ -239,11 +239,11 @@ MetalLB pool `192.168.1.230–250`: in use .230 .231 .232 .240; .241 reserved fo
 | containerd HTTP mirror for Harbor on all nodes | cluster can't pull from Harbor (`:443 connection refused`) | [design](designs/2026-11-cluster-pulls-from-harbor.md); Semaphore *Kubespray: deploy / converge* `--tags=containerd` |
 | Choose the canonical image path (Harbor vs Jenkins → Docker Hub) | two registries, two build paths, the deployment manifest follows whichever was applied last | decide, record as ADR 0007, align `infra-canary/k8s/30-deployment.yaml` and the Jenkinsfile |
 | No Longhorn backup target; 1 replica per volume | losing nas-server's disk loses every volume | set a backup target off the NAS (see [ADR 0002](adr/0002-keep-longhorn-data-on-a-storage-only-nas-node.md)) |
-| Deploy infra-canary 0.2.0 + console Service (.241) | chaos console not reachable | build/push image, `kubectl apply -f infra-canary/k8s/` |
+| Deploy infra-canary 0.2.0 + console Service (.241) | chaos console not reachable | build/push image, `kubectl apply -f infra-canary/k8s/` (from the dev-ops repo) |
 | Longhorn `networkPolicies.metricsScrapeSources` | no Longhorn metrics in Grafana | `install-longhorn.sh` (helm upgrade) on the installer VM |
 | App metrics scrape (`/actuator/prometheus`) | canary/platform metrics not in Prometheus | PodMonitor/ServiceMonitor for kube-prometheus-stack |
 | Stale SSH host keys for kube nodes (Semaphore, installer) | SSH to .104 refused | verify fingerprints out of band, then replace |
 | Rotate Harbor robot secrets shared in chat | exposure | Harbor → robot → *Refresh secret*; update `harbor-pull` Secrets |
-| Jenkins address not recorded | can't link or monitor it | add to `command-center` seed catalog and this table |
+| Jenkins address not recorded | can't link or monitor it | add to the `command-center` seed catalog (dev-ops repo) and this table |
 | Keycloak SSO for Semaphore and Grafana | separate logins | planned |
 | Kubernetes 1.27 is past end of life | no security patches; upgrade gets harder | plan kubespray upgrade path (design doc) |

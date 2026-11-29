@@ -23,7 +23,7 @@ trust:
 | Cluster nodes, roles, IPs | `mcp-agents/tool-box/semaphore/playbooks-library/kubernetes/inventories/proxmox01/hosts.yaml` |
 | k8s version, containerd mirrors | `.../proxmox01/kubespray-vars.yml` |
 | Other VMs (Harbor, …) | `.../playbooks-library/registry/inventories/lab/hosts.yaml`, installer READMEs under `mcp-agents/tool-box/` |
-| Catalogue of systems, URLs | `command-center/src/main/resources/seed-catalog.yml` |
+| Catalogue of systems, URLs | `command-center/src/main/resources/seed-catalog.yml` (dev-ops repo) |
 | MCP agent endpoints | `~/.claude.json` / `claude mcp list` (`http://<ip>:8765/mcp`) |
 | Live services, LB IPs, pods | `kubectl get nodes -o wide`, `kubectl get svc -A`, `kubectl -n <ns> get deploy,pvc` (via the installer MCP agent) |
 | Current state of the whole lab | `arch/README.md` (update it, don't fork it) |

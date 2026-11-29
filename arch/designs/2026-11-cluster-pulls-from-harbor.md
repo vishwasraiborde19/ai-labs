@@ -67,7 +67,7 @@ flowchart LR
 2. Semaphore *Kubespray: deploy / converge*, CLI args `--tags=containerd --limit=kube-node-002`.
 3. Verify on that node: `sudo crictl pull --creds 'robot$…:<secret>' 192.168.1.173/infracanary/infra-canary:0.2.0`.
 4. Repeat without `--limit` for all nodes.
-5. Point `infra-canary/k8s/30-deployment.yaml` at the Harbor image, apply, confirm the pod pulls.
+5. Point `infra-canary/k8s/30-deployment.yaml` (dev-ops repo) at the Harbor image, apply, confirm the pod pulls.
 
 Rollback: remove the Harbor entry from `containerd_registries_mirrors` and rerun step 2/4; switch the
 Deployment image back to Docker Hub. Steps 2 and 4 restart containerd on shared nodes — confirm before running.

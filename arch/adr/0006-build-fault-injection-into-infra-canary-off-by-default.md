@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-14
-- **Related:** [infra-canary README, chaos section](../../infra-canary/README.md), `infra-canary/src/main/java/com/ailabs/canary/chaos/`
+- **Related:** [infra-canary README, chaos section](https://github.com/vishwasraiborde19/dev-ops/blob/main/infra-canary/README.md), [`infra-canary/src/main/java/com/ailabs/canary/chaos/`](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-canary/src/main/java/com/ailabs/canary/chaos)
 
 ## Context
 

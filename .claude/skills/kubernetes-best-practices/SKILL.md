@@ -79,7 +79,7 @@ Read it when writing a new app's manifests.
 - ClusterIP by default. LoadBalancer only for things people open from the LAN; pin the IP and record it
   in `arch/README.md`.
 - A Service used for operator/console access during failure tests can set `publishNotReadyAddresses: true`
-  (example: `infra-canary/k8s/41-console-service.yaml`); a normal traffic Service never should.
+  (example: `infra-canary/k8s/41-console-service.yaml` in the dev-ops repo); a normal traffic Service never should.
 
 ## Before you apply
 

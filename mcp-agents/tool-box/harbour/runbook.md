@@ -75,7 +75,7 @@ IP) so the address does not change again.
 3. Store the secret in the password manager (**Lab / Harbor / robot$<name>**), never in a repository.
 
 The lab robot today: `robot$infracanary+robo` (project robot of `infracanary`). The project `infracanary` (used by
-[infra-canary](../../../infra-canary/)) must exist and the robot needs push + pull on it.
+[infra-canary](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-canary)) must exist and the robot needs push + pull on it.
 
 **Rotate a robot secret**: robot → ⋮ → *Refresh secret*, then update the password manager, CI
 credentials and every `harbor-pull` Secret in Kubernetes (section 4).
@@ -225,7 +225,7 @@ mvn -B compile jib:build -DsendCredentialsOverHttp=true -Djib.to.auth.username='
 ```
 
 The pom needs `<allowInsecureRegistries>true</allowInsecureRegistries>` for plain HTTP
-(see `infra-canary/pom.xml`).
+(see `infra-canary/pom.xml` in the dev-ops repo).
 
 ---
 
@@ -305,11 +305,11 @@ kubectl -n <namespace> create secret docker-registry harbor-pull --docker-server
 
 ## 5. End-to-end check: infra-canary
 
-[`infra-canary`](../../../infra-canary/) exercises the whole path: build → push to Harbor → pull in
+[`infra-canary`](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-canary) (dev-ops repo) exercises the whole path: build → push to Harbor → pull in
 Kubernetes → logs on a Longhorn volume (`/app/logs/canary`). In short (details in its README):
 
 ```bash
-cd infra-canary
+cd infra-canary        # in the dev-ops repo
 docker build -t 192.168.1.173/infracanary/infra-canary:0.1.0 .
 docker push 192.168.1.173/infracanary/infra-canary:0.1.0
 kubectl apply -f k8s/00-namespace.yaml

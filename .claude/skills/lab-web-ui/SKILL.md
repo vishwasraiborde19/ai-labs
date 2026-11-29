@@ -10,10 +10,10 @@ read, fixed and extended by anyone (or any Claude session) without a toolchain. 
 introduce a framework only if the user asks for one.
 
 Reference implementations to copy from, in order of size:
-`command-center/src/main/resources/static/ui/` (routing, catalog, dialogs, read-only mode),
-`mcp-agents/vm/mcp-vm-admin-agent/src/main/resources/static/ui/` (fleet, terminal, jobs),
+`command-center/src/main/resources/static/ui/` (dev-ops repo: routing, catalog, dialogs, read-only mode),
+`vm-management/mcp-vm-admin-agent/src/main/resources/static/ui/` (dev-ops repo: fleet, terminal, jobs),
 `mcp-agents/mcp-orchestrator-agent/src/main/resources/static/ui/`,
-`infra-canary/src/main/resources/static/index.html` (single-file console with live polling).
+`infra-canary/src/main/resources/static/index.html` (dev-ops repo: single-file console with live polling).
 
 ## The house pattern
 
