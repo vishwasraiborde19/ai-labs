@@ -16,6 +16,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import com.ailabs.vmadmin.config.AdminProperties;
+import com.ailabs.vmadmin.fleet.Host;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -28,6 +29,7 @@ import tools.jackson.databind.ObjectMapper;
  *   env:WEB01_TOKEN        -> environment variable
  *   path:/run/keys/web01   -> contents of a file
  *   vault:vms/web-01#token -> HashiCorp Vault KV v2 (vmadmin.vault)
+ *   none                   -> no token: the agent trusts this machine's address
  * </pre>
  *
  * Values are never logged or returned by the API; the UI only ever sees the reference.
@@ -48,7 +50,11 @@ public class SecretResolver {
         this.vault = props.vault();
     }
 
+    /** The token, or null for {@code none}. */
     public String resolve(String ref, String purpose) {
+        if (Host.NO_TOKEN.equals(ref)) {
+            return null;
+        }
         if (ref == null || ref.isBlank()) {
             throw new IllegalStateException("No token configured for " + purpose);
         }

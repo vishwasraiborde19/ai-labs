@@ -103,7 +103,8 @@ public class UiController {
             h = h.withTokenRef("store:" + h.name());  // renamed: carry the stored token over
         }
         String ref = h.tokenRef();
-        if (ref != null && SecretResolver.SCHEMES.stream().noneMatch(sc -> ref.startsWith(sc + ":"))) {
+        if (ref != null && !Host.NO_TOKEN.equals(ref)
+                && SecretResolver.SCHEMES.stream().noneMatch(sc -> ref.startsWith(sc + ":"))) {
             throw new IllegalArgumentException("token reference must start with one of " + SecretResolver.SCHEMES.stream().map(sc -> sc + ":").toList());
         }
         if (!h.problems().isEmpty()) {

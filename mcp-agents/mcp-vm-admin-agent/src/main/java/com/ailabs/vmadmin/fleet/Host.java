@@ -9,12 +9,16 @@ import java.util.regex.Pattern;
  * One VM running mcp-vm-worker-agent.
  *
  * @param tokenRef where its bearer token comes from: {@code store:<name>} (pasted in the UI, kept in
- *                 tokens.yml), {@code env:VAR}, {@code path:/file} or {@code vault:path#field}
+ *                 tokens.yml), {@code env:VAR}, {@code path:/file} or {@code vault:path#field}; or
+ *                 {@code none} for an agent that trusts this machine's address instead of a token
  * @param readOnly the control centre may browse and read, but not run commands, change files or upgrade
  * @param caCertRef {@code path:} to a PEM CA for agents installed with {@code --tls}
  */
 public record Host(String name, String url, String tokenRef, String group, List<String> tags,
                    boolean readOnly, boolean insecureSkipTlsVerify, String caCertRef, String notes) {
+
+    /** {@code tokenRef} of an agent running with {@code AGENT_AUTH=network}. */
+    public static final String NO_TOKEN = "none";
 
     static final Pattern NAME = Pattern.compile("^[a-z0-9][a-z0-9._-]{0,62}$");
     static final Pattern TAG = Pattern.compile("^[A-Za-z0-9._-]{1,40}$");
@@ -51,7 +55,7 @@ public record Host(String name, String url, String tokenRef, String group, List<
             }
         }
         if (tokenRef == null) {
-            p.add(name + ": a token is required");
+            p.add(name + ": a token is required (or token reference 'none')");
         }
         if (group != null && !TAG.matcher(group).matches()) {
             p.add(name + ": group may use letters, digits, '.', '_' and '-'");

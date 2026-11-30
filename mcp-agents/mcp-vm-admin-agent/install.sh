@@ -12,6 +12,7 @@
 #     --java FILE           java 25+ binary                              (default: java on PATH)
 #     --java-opts "OPTS"    extra JVM options, e.g. "-Xmx512m"
 #     --no-mcp-token        don't generate ~/.vm-admin/mcp.token (MCP endpoint stays off)
+#     --register-allow LIST let agents register from these addresses/CIDRs (listens on all interfaces)
 #     --import-from DIR     copy hosts, tokens, schedules, metrics and state from an existing data dir
 #                           (e.g. ./.run from 'java -jar' runs) into --home; only when --home has no fleet.yml
 #
@@ -22,11 +23,11 @@ set -euo pipefail
 SRC=$(cd "$(dirname "$0")" && pwd)
 SERVICE=mcp-vm-admin-agent
 PORT=8767 BIND=127.0.0.1 DIR=$HOME/mcp-vm-admin-agent DATA=$HOME/.vm-admin
-JAR="" BUILD=0 JAVA="" JAVA_OPTS="" MCP=1 IMPORT=""
+JAR="" BUILD=0 JAVA="" JAVA_OPTS="" MCP=1 IMPORT="" REGISTER=""
 while [ $# -gt 0 ]; do
   case $1 in
     --port) PORT=$2; shift 2 ;;
-    --host) BIND=$2; shift 2 ;;
+    --host) BIND=$2; BIND_SET=1; shift 2 ;;
     --dir) DIR=$2; shift 2 ;;
     --home) DATA=$2; shift 2 ;;
     --jar) JAR=$2; shift 2 ;;
@@ -35,18 +36,22 @@ while [ $# -gt 0 ]; do
     --java-opts) JAVA_OPTS=$2; shift 2 ;;
     --no-mcp-token) MCP=0; shift ;;
     --import-from) IMPORT=$2; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    --register-allow) REGISTER=$2; shift 2 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)"; exit 2 ;;
   esac
 done
 
 say() { printf '\n== %s\n' "$*"; }
+# kept from the installed service unless given again
+[ -n "$REGISTER" ] || REGISTER=$(sed -n 's/^Environment=VMADMIN_REGISTER_ALLOW=//p' /etc/systemd/system/$SERVICE.service 2>/dev/null || true)
+[ -n "$REGISTER" ] && [ -z "${BIND_SET:-}" ] && BIND=0.0.0.0
 [ "$(id -u)" -ne 0 ] || { echo "Run as the normal user the control centre should run as (it uses sudo itself), not root."; exit 1; }
 sudo -n true 2>/dev/null || sudo -v || { echo "sudo is required."; exit 1; }
 case $BIND in
   127.*|::1|localhost) ;;
-  *) echo "WARNING: --host $BIND. The UI has no sign-in, so it still answers only loopback clients;"
-     echo "         binding wider only exposes /mcp (bearer token). Prefer an SSH tunnel." ;;
+  *) echo "NOTE: listening on $BIND. The UI has no sign-in, so it still answers only loopback clients"
+     echo "      (use an SSH tunnel). Reachable from other machines: /mcp (bearer token)${REGISTER:+ and /register from $REGISTER}." ;;
 esac
 
 # ------------------------------------------------------------------ java
@@ -179,6 +184,7 @@ Environment=VMADMIN_CONFIG=$DATA/config.yml
 Environment=VMADMIN_LOG_DIR=$DATA/logs
 Environment=VMADMIN_HOST=$BIND
 Environment=VMADMIN_PORT=$PORT
+Environment=VMADMIN_REGISTER_ALLOW=$REGISTER
 ExecStart=$JAVA $JAVA_OPTS -jar $DIR/mcp-vm-admin-agent.jar
 SuccessExitStatus=143
 Restart=on-failure
@@ -193,6 +199,12 @@ EOF
 sudo systemctl daemon-reload
 sudo systemctl enable -q $SERVICE
 sudo systemctl restart $SERVICE
+
+if [ -n "$REGISTER" ] && command -v ufw >/dev/null && sudo ufw status | grep -q "Status: active"; then
+  say "ufw: allow $REGISTER -> tcp/$PORT"
+  IFS=, read -ra nets <<<"$REGISTER"
+  for n in "${nets[@]}"; do sudo ufw allow from "$n" to any port "$PORT" proto tcp >/dev/null; done
+fi
 
 # ------------------------------------------------------------------ self-test
 say "Self-test"

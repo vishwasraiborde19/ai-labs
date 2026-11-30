@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
  *       elsewhere through an SSH tunnel.</li>
  *   <li>{@code auth: saml}: reserved for app-level SAML; the control centre refuses to start until it exists.</li>
  * </ul>
+ * {@code /mcp} (bearer token) and {@code /register} (allowed networks) have their own checks.
  * Every API call needs the {@code X-VM-Admin: 1} header, which a cross-site page cannot set (CSRF),
  * and every response gets strict security headers.
  */
@@ -46,7 +47,8 @@ public class UiSecurityFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest req) {
-        return req.getRequestURI().startsWith("/mcp");
+        String path = req.getRequestURI();
+        return path.startsWith("/mcp") || path.equals(RegistrationController.PATH);  // exact match only
     }
 
     @Override

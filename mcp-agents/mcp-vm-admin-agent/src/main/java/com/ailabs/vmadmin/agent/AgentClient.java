@@ -242,7 +242,8 @@ public class AgentClient {
     }
 
     private HttpRequest.Builder authorize(HttpRequest.Builder b) {
-        return b.header("Authorization", "Bearer " + token.get());
+        String t = token.get();
+        return t == null ? b : b.header("Authorization", "Bearer " + t);
     }
 
     private HttpResponse<String> send(HttpRequest.Builder b, boolean auth) {

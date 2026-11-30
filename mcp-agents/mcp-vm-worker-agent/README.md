@@ -13,6 +13,9 @@ the tokens that grant that access.
 | `/ui` | admin password, source IP in allowlist | token management UI |
 | `/health` | none | liveness |
 
+This table is the default, `token` mode. In [network mode](#network-mode-no-tokens-self-registration) there are no
+tokens or passwords.
+
 ## Install
 
 Straight from git, on the VM:
@@ -39,8 +42,8 @@ The installer prints three things you need: the UI URL, a generated **admin pass
 **bootstrap token** (scopes rest+mcp) together with the `claude mcp add ...` command.
 
 Options: `--port 8765`, `--allow 192.168.1.0/24` (firewall and UI allowlist, defaults to the VM's
-subnet), `--name`, `--default-cwd`, `--dir`, `--admin-password`, `--no-bootstrap-token`, `--tls`.
-Re-running `install.sh` upgrades the code. Tokens, the admin password, plugins and jobs are kept.
+subnet), `--name`, `--default-cwd`, `--dir`, `--admin-password`, `--no-bootstrap-token`, `--tls`,
+and the network mode options below. Re-running `install.sh` upgrades the code. Tokens, the admin password, plugins and jobs are kept.
 
 **Renamed from `mcp-vm-installer-agent`.** Running this `install.sh` on a VM that has the old install
 removes the old `mcp-vm-installer-agent` service, moves `~/mcp-vm-installer-agent` to
@@ -48,6 +51,32 @@ removes the old `mcp-vm-installer-agent` service, moves `~/mcp-vm-installer-agen
 is rebuilt) and leaves a symlink at the old path. Existing tokens, and the control centre's entry for
 the VM, keep working. A VM upgraded only through the control centre's **Upgrade agent** button keeps
 running under the old service name and directory until `install.sh` is run on it.
+
+## Network mode (no tokens, self-registration)
+
+```bash
+./install.sh --auth network --admin-allow 192.168.1.42 --admin-url http://192.168.1.42:8767
+```
+
+> Whoever can use an `--admin-allow` address has a shell on this machine as the service user. Reserve that address,
+> and keep the list short. Lab decision and consequences: dev-ops ADR 0009.
+
+| Option | Env | |
+|---|---|---|
+| `--auth network` | `AGENT_AUTH` | default is `token` |
+| `--admin-allow LIST` | `AGENT_ADMIN_ALLOW` | addresses or CIDRs allowed to call; required. Loopback is always allowed |
+| `--admin-url URL` | `AGENT_ADMIN_URL` | control centre to register with |
+| `--register-interval S` | `AGENT_REGISTER_INTERVAL` | default 60 |
+
+* `/health` stays open; every other path answers allowed addresses only (403 otherwise). Requests sent by a web page
+  of another site, or to a host name that is not this machine's, are refused too.
+* The agent announces itself to `<admin>/register` at start and every interval, and keeps trying while the control
+  centre is down. It does not search the network for it.
+* Send it a different control centre, which must be inside `--admin-allow`:
+  `curl -X POST 'http://VM:8765/api/admin?ip=192.168.1.42'` (or JSON `{"url": "http://host:8767"}`).
+  `GET /api/admin` shows the current one and the last registration. Running `install.sh --admin-url` replaces it.
+* Re-running `install.sh` without these options keeps them. The lab installs workers this way with the
+  [vm-agents playbook](https://github.com/vishwasraiborde19/dev-ops/tree/main/infra-installers/semaphore/playbooks-library/vm-agents).
 
 ## Tokens
 

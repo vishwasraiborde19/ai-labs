@@ -7,6 +7,9 @@ mcp-vm-worker-agent: remote-ops agent for a VM, over MCP and REST.
   Token admin UI:         http://<host>:<port>/ui       admin password + network allowlist
   Health (no auth):       http://<host>:<port>/health
 
+AGENT_AUTH=network replaces tokens and the UI password with a source check: only this machine and the
+AGENT_ADMIN_ALLOW addresses are served, and the agent registers itself with the control centre.
+
 Tokens are stored hashed (sha256) in tokens.json; the plaintext is shown once, at creation.
 Every action is appended to audit.log, tagged with the name of the token that performed it.
 
@@ -40,23 +43,28 @@ import shutil
 import signal
 import socket
 import sys
+import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import uvicorn
 from mcp.server.fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 FEATURES = ["fs", "pty"]  # optional APIs, advertised in /health and server_info
 BASE = Path(__file__).resolve().parent
 PLUGINS, JOBS = BASE / "plugins", BASE / "jobs"
 TOKENS_FILE, ADMIN_FILE = BASE / "tokens.json", BASE / "admin.json"
 SECRET_FILE, LOCK_FILE, UI_FILE = BASE / "secret.key", BASE / ".state.lock", BASE / "ui.html"
 AUDIT_FILE = BASE / "audit.log"
+ADMIN_SERVER_FILE = BASE / "admin_server.json"  # admin address sent to POST /api/admin
 for _d in (PLUGINS, JOBS):
     _d.mkdir(exist_ok=True)
 
@@ -73,6 +81,14 @@ UI_ALLOW = _nets(os.environ.get("AGENT_UI_ALLOW",
                                 "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"))
 TLS_CERT, TLS_KEY = os.environ.get("AGENT_TLS_CERT", ""), os.environ.get("AGENT_TLS_KEY", "")
 SESSION_TTL = int(os.environ.get("AGENT_SESSION_TTL", str(8 * 3600)))
+AUTH_MODE = os.environ.get("AGENT_AUTH", "token").strip().lower()
+if AUTH_MODE not in ("token", "network"):
+    raise SystemExit(f"AGENT_AUTH must be token or network, got '{AUTH_MODE}'")
+ADMIN_ALLOW = _nets(os.environ.get("AGENT_ADMIN_ALLOW", ""))
+LOOPBACK = _nets("127.0.0.0/8,::1/128")
+ADMIN_URL = os.environ.get("AGENT_ADMIN_URL", "").strip()
+ADMIN_PORT = 8767  # the control centre's default
+REGISTER_INTERVAL = max(5, int(os.environ.get("AGENT_REGISTER_INTERVAL", "60")))
 SCOPES = ("rest", "mcp")
 TOKEN_PREFIX = "mva_"
 COOKIE = "mva_session"
@@ -331,14 +347,124 @@ def _login_failed(ip: str) -> None:
     _FAILS[ip] = (n, time.time() + 60 if n >= 5 else 0)
 
 
-def _ui_allowed(ip: str) -> bool:
+def _ip_in(ip: str, nets: list) -> bool:
     try:
         a = ipaddress.ip_address(ip)
     except ValueError:
         return False
     if getattr(a, "ipv4_mapped", None):
         a = a.ipv4_mapped
-    return any(a in n for n in UI_ALLOW if n.version == a.version)
+    return any(a in n for n in nets if n.version == a.version)
+
+
+def _trusted_ip(ip: str) -> bool:
+    """network mode: who may call without a token."""
+    return _ip_in(ip, LOOPBACK + ADMIN_ALLOW)
+
+
+LOCAL_NAMES = {"localhost", socket.gethostname().lower(), socket.getfqdn().lower()}
+
+
+def _not_cross_site(headers: dict) -> bool:
+    """network mode has no secret, so a web page open in a browser on a trusted machine must not be able to
+    call us: refuse foreign Origins, and Host names that are not an address of ours (DNS rebinding)."""
+    host = headers.get(b"host", b"").decode(errors="replace")
+    origin = headers.get(b"origin", b"").decode(errors="replace")
+    try:
+        name = urlsplit("//" + host).hostname or ""
+        if origin and urlsplit(origin).netloc.lower() != host.lower():
+            return False
+    except ValueError:
+        return False
+    if name in LOCAL_NAMES:
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
+# ----------------------------------------------------------------- registration with the control centre
+def admin_url_from(value: str) -> str:
+    """'10.0.0.5', '10.0.0.5:8767' or 'http://host:8767' -> 'http://host:port'. Raises ValueError."""
+    value = (value or "").strip().rstrip("/")
+    if "://" not in value:
+        value = "http://" + value
+    u = urlsplit(value)
+    port = u.port or ADMIN_PORT  # .port raises ValueError for rubbish
+    if u.scheme not in ("http", "https") or not u.hostname or u.path or u.query or u.fragment or "@" in u.netloc:
+        raise ValueError("admin must be an address like 192.168.1.10 or http://192.168.1.10:8767")
+    if AUTH_MODE == "network":
+        try:
+            found = {i[4][0] for i in socket.getaddrinfo(u.hostname, port, proto=socket.IPPROTO_TCP)}
+        except OSError as e:
+            raise ValueError(f"cannot resolve {u.hostname}: {e}") from None
+        if not all(_trusted_ip(a) for a in found):
+            raise ValueError(f"{u.hostname} is not in AGENT_ADMIN_ALLOW, so it could not call this agent back")
+    host = f"[{u.hostname}]" if ":" in u.hostname else u.hostname
+    return f"{u.scheme}://{host}:{port}"
+
+
+class Registrar:
+    """Tells the control centre this agent exists, at start, every REGISTER_INTERVAL seconds, and at once
+    when a new admin address arrives. The control centre may be down or move: we just keep trying."""
+
+    def __init__(self):
+        self.wake = threading.Event()
+        self.last = {"ok": None, "at": None, "message": "not tried yet"}
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # LAN only, never a proxy
+
+    def target(self) -> tuple:
+        pushed = _read_json(ADMIN_SERVER_FILE, {}).get("url")
+        return (pushed, "sent to /api/admin") if pushed else (ADMIN_URL, "installed")
+
+    def set_target(self, value: str) -> str:
+        url = admin_url_from(value)
+        with _locked():
+            _write_json(ADMIN_SERVER_FILE, {"url": url, "changed": int(time.time())})
+        audit.info("ADMIN server set to %s", url)
+        self.wake.set()
+        return url
+
+    def register_once(self) -> bool:
+        url, _ = self.target()
+        if not url:
+            return self._done(False, "no admin address: send one with POST /api/admin?ip=ADDRESS")
+        body = {"name": AGENT_NAME, "port": PORT, "scheme": "https" if TLS_CERT else "http", "version": VERSION}
+        try:
+            req = urllib.request.Request(admin_url_from(url) + "/register", json.dumps(body).encode(),
+                                         {"Content-Type": "application/json"}, method="POST")
+            with self.opener.open(req, timeout=5) as r:
+                reply = json.loads(r.read(10_000) or b"{}")
+            return self._done(True, f"{url}: {reply.get('result', 'ok')} as {reply.get('name', AGENT_NAME)}")
+        except urllib.error.HTTPError as e:
+            return self._done(False, f"{url}: HTTP {e.code} {e.read(300).decode(errors='replace')}")
+        except Exception as e:  # never let the loop die
+            return self._done(False, f"{url}: {e}")
+
+    def _done(self, ok: bool, message: str) -> bool:
+        if message != self.last["message"]:  # log changes, not every heartbeat
+            audit.info("REGISTER %s %s", "ok" if ok else "failed", message)
+        self.last = {"ok": ok, "at": int(time.time()), "message": message}
+        return ok
+
+    def state(self) -> dict:
+        url, source = self.target()
+        return {"admin": url or None, "source": source if url else None, "interval_s": REGISTER_INTERVAL,
+                "last": self.last}
+
+    def run(self) -> None:
+        while True:
+            self.wake.clear()
+            try:
+                self.register_once()
+            except Exception as e:
+                audit.info("REGISTER loop error: %r", e)
+            self.wake.wait(REGISTER_INTERVAL)
+
+
+REGISTRAR = Registrar()
 
 
 # ----------------------------------------------------------------- command helpers
@@ -600,7 +726,7 @@ async def server_info() -> dict:
     """Agent name, version, uptime, default cwd, plugins, token count, python version."""
     return {"agent": "mcp-vm-worker-agent", "name": AGENT_NAME, "version": VERSION,
             "uptime_s": int(time.time() - STARTED), "default_cwd": DEFAULT_CWD, "host": socket.gethostname(),
-            "plugins": sorted(LOADED), "active_tokens": sum(t["status"] == "active" for t in TOKENS.list()),
+            "plugins": sorted(LOADED), "auth": AUTH_MODE, "active_tokens": sum(t["status"] == "active" for t in TOKENS.list()),
             "python": sys.version.split()[0], "base": str(BASE), "tls": bool(TLS_CERT), "features": FEATURES}
 
 
@@ -616,6 +742,20 @@ async def _body(req: Request) -> dict:
 @mcp.custom_route("/health", methods=["GET"])
 async def rest_health(req: Request):
     return JSONResponse({"ok": True, "agent": "mcp-vm-worker-agent", "version": VERSION, "features": FEATURES})
+
+
+@mcp.custom_route("/api/admin", methods=["GET", "POST"])
+async def rest_admin(req: Request):
+    """Which control centre this agent registers with. POST ?ip=ADDRESS (or ?url=, or JSON {"url": ...})."""
+    if AUTH_MODE != "network":
+        return JSONResponse({"error": "self-registration needs AGENT_AUTH=network"}, 409)
+    if req.method == "POST":
+        value = req.query_params.get("ip") or req.query_params.get("url") or (await _body(req)).get("url")
+        try:
+            await asyncio.to_thread(REGISTRAR.set_target, str(value or ""))
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, 400)
+    return JSONResponse(REGISTRAR.state())
 
 
 @mcp.custom_route("/api/run", methods=["POST"])
@@ -1140,7 +1280,7 @@ def _ui_guard(req: Request, need_session: bool = True):
     # custom header on every state-changing call: cross-site forms/fetches cannot set it (CSRF)
     if req.method not in ("GET", "HEAD") and req.headers.get("x-mva-ui") != "1":
         return JSONResponse({"error": "missing X-MVA-UI header"}, 403)
-    if need_session and not valid_session(req.cookies.get(COOKIE, "")):
+    if need_session and AUTH_MODE == "token" and not valid_session(req.cookies.get(COOKIE, "")):
         return JSONResponse({"error": "login required"}, 401)
     return None
 
@@ -1167,7 +1307,7 @@ async def ui_page(req: Request):
 
 @mcp.custom_route("/ui/api/session", methods=["GET"])
 async def ui_session(req: Request):
-    return JSONResponse({"authenticated": valid_session(req.cookies.get(COOKIE, "")),
+    return JSONResponse({"authenticated": AUTH_MODE == "network" or valid_session(req.cookies.get(COOKIE, "")),
                          "admin_configured": admin_record() is not None,
                          "name": AGENT_NAME, "version": VERSION}, headers={"Cache-Control": "no-store"})
 
@@ -1262,8 +1402,9 @@ async def ui_overview(req: Request):
 
 # ----------------------------------------------------------------- auth middleware
 class Auth:
-    """/health and / are public; /ui/* is limited to AGENT_UI_ALLOW networks (and uses its own
-    session login); /mcp needs a token with scope 'mcp'; everything else needs scope 'rest'."""
+    """/health and / are public. token mode: /ui/* is limited to AGENT_UI_ALLOW networks (and uses its own
+    session login); /mcp needs a token with scope 'mcp'; everything else needs scope 'rest'.
+    network mode: everything else is served to trusted addresses only, without a token."""
 
     def __init__(self, app):
         self.app = app
@@ -1275,8 +1416,15 @@ class Auth:
         ip = (scope.get("client") or ("?",))[0]
         if path in ("/health", "/"):
             return await self.app(scope, receive, send)
+        if AUTH_MODE == "network":
+            if not _trusted_ip(ip) or not _not_cross_site(dict(scope["headers"])):
+                audit.info("DENIED %s path=%s (not an admin address, or a cross-site request)", ip, path)
+                return await JSONResponse({"error": "only the admin addresses may call this agent"},
+                                          403)(scope, receive, send)
+            CURRENT_TOKEN.set(f"net:{ip}")
+            return await self.app(scope, receive, send)
         if path == "/ui" or path.startswith("/ui/"):
-            if not _ui_allowed(ip):
+            if not _ip_in(ip, UI_ALLOW):
                 audit.info("UI denied from %s (not in AGENT_UI_ALLOW)", ip)
                 return await JSONResponse({"error": "UI not allowed from this address"}, 403)(scope, receive, send)
             CURRENT_TOKEN.set("ui")
@@ -1367,7 +1515,11 @@ def serve() -> None:
             _load_plugin(f)
         except Exception as e:
             audit.info("PLUGIN load failed %s: %r", f.name, e)
-    if admin_record() is None:
+    if AUTH_MODE == "network":
+        audit.info("WARNING: AGENT_AUTH=network, no tokens: serving loopback and %s only",
+                   ",".join(str(n) for n in ADMIN_ALLOW) or "(no admin addresses set)")
+        threading.Thread(target=REGISTRAR.run, name="register", daemon=True).start()
+    elif admin_record() is None:
         audit.info("WARNING: admin password not set, UI login disabled. Run: venv/bin/python server.py admin-password")
     active = sum(t["status"] == "active" for t in TOKENS.list())
     audit.info("START version=%s name=%s port=%s tls=%s plugins=%s active_tokens=%d ui_allow=%s",

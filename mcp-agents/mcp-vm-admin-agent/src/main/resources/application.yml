@@ -40,3 +40,5 @@ server:
 vmadmin:
   ui:
     auth: none
+  registration:
+    allow: ${VMADMIN_REGISTER_ALLOW:}   # networks agents may register from, e.g. 192.168.1.0/24; empty = off

@@ -63,7 +63,8 @@ flowchart LR
   `fleet_run`, `host_read_file`) or directly to **one worker** (`/mcp` on 8765, tools such as
   `run_command`, `start_job`).
 * The control centre never stores a token in `fleet.yml`. Each host has a `token-ref`:
-  `store:` (pasted in the UI, kept in `tokens.yml`, mode 600), `vault:`, `env:` or `path:`.
+  `store:` (pasted in the UI, kept in `tokens.yml`, mode 600), `vault:`, `env:` or `path:`; or `none` for a
+  worker in [network mode](mcp-vm-worker-agent/README.md#network-mode-no-tokens-self-registration).
 
 ## Request path and guard rails
 
@@ -116,6 +117,9 @@ sequenceDiagram
    upgrades (`venv/bin/python server.py token create control-centre --scopes rest,mcp`).
 2. In the UI: **Add host** → name, `http://VM:8765`, paste token → **Test connection** → **Add host**.
 3. The host appears on the dashboard; the background check (every 30 s) calls `/api/info`.
+
+Workers installed with `--auth network` skip these steps: they
+[register themselves](mcp-vm-admin-agent/README.md#self-registration) and use no token.
 
 ### 3. Background loops in the control centre
 
@@ -215,6 +219,8 @@ host, token, schedule and alert. Details: [What survives a restart](mcp-vm-admin
 | Control centre | worker `/api`, `/mcp` | `8765` | per-VM bearer token, scopes `rest` / `mcp` |
 | Claude Code (optional) | worker `/mcp` | `8765` | worker token, scope `mcp` |
 | Browser on the LAN | worker `/ui` | `8765` | admin password + `--allow` CIDR |
+| Worker in network mode | control centre `/register` | `8767` | source address in `registration.allow` |
+| Control centre | worker in network mode | `8765` | no token: source address in `--admin-allow` |
 
 Port 8765 is opened in `ufw` only for the `--allow` networks (default: the VM's subnet). Use `--tls` on
 the worker for HTTPS, and `ca-cert-ref` in `fleet.yml` so the control centre trusts it.

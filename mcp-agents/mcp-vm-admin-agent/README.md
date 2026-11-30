@@ -59,6 +59,7 @@ java -jar target/mcp-vm-admin-agent.jar          # UI: http://127.0.0.1:8767/ui
 | `VMADMIN_CONFIG` | `$VMADMIN_HOME/config.yml` | see [config/config.example.yml](config/config.example.yml) |
 | `VMADMIN_LOG_DIR` | `$VMADMIN_HOME/logs` | `admin.log`, `audit.log` |
 | `VMADMIN_HOST` / `VMADMIN_PORT` | `127.0.0.1` / `8767` | listen address |
+| `VMADMIN_REGISTER_ALLOW` | empty (off) | networks workers may register from (`vmadmin.registration.allow`) |
 
 ## Install as a Linux service
 
@@ -79,6 +80,7 @@ it crashes. Run this on the admin host as your normal user (it uses sudo for sys
 | `--home` | `~/.vm-admin` | all data (see below) |
 | `--jar`, `--build` | `./target/mcp-vm-admin-agent.jar` | which jar to install |
 | `--java`, `--java-opts` | `java` on `PATH` | Java 25+; installs `openjdk-25-jre-headless` (apt) or `java-25-openjdk-headless` (dnf) if missing |
+| `--register-allow` | off | let workers register from these addresses/CIDRs; listens on all interfaces unless `--host` is given |
 | `--no-mcp-token` | | don't generate `~/.vm-admin/mcp.token` |
 | `--import-from DIR` | | copy `fleet.yml`, `tokens.yml`, `schedules.yml`, `mcp.token`, `metrics/`, `state/` (and `config.yml`) into `--home`; skipped if `--home` already has a `fleet.yml` |
 
@@ -129,6 +131,18 @@ centre starts without it.
 3. In the UI: **Add host**, enter the name and `http://VM:8765`, paste the token, **Test connection**, then **Add host**.
 
 Workers older than 2.1.0 have no file API. Everything else works, and the Files tab offers the upgrade.
+
+## Self-registration
+
+Workers installed with [`--auth network`](../mcp-vm-worker-agent/README.md#network-mode-no-tokens-self-registration)
+announce themselves on `POST /register` and appear in group `registered` with token reference `none`. Nothing to
+create or paste.
+
+* Accepted only from `vmadmin.registration.allow`; the host's address is taken from the connection.
+* A heartbeat from a known address changes nothing. Hosts you added by hand are never altered. A registered host
+  moves to a new address only when the old one is not online. Edits you make (group, notes, read-only) are kept.
+* A host you remove comes back within a minute while its agent runs.
+* `/register` and `/mcp` are the only paths other machines reach; the UI still answers this machine only.
 
 ## Sign-in
 

@@ -11,8 +11,12 @@
 #     --admin-password PW   set/reset the UI admin password       (default: generate on first install)
 #     --no-bootstrap-token  don't create the first token
 #     --tls                 serve HTTPS with a self-signed cert (MCP clients must trust it)
+#     --auth MODE           token (default) | network: no tokens, only --admin-allow may call
+#     --admin-allow LIST    network mode: control-centre addresses or CIDRs allowed to call (required)
+#     --admin-url URL       network mode: control centre to register with, e.g. http://10.0.0.5:8767
+#     --register-interval S seconds between registrations         (default 60)
 #
-# Re-running upgrades the code and keeps tokens, admin password, plugins and jobs.
+# Re-running upgrades the code and keeps tokens, admin password, plugins, jobs and the --auth settings.
 # An install made under the old name (mcp-vm-installer-agent, ~/mcp-vm-installer-agent) is migrated:
 # the old service is removed and its data dir moved here, with a symlink left at the old path.
 set -euo pipefail
@@ -21,6 +25,7 @@ SRC=$(cd "$(dirname "$0")" && pwd)
 SERVICE=mcp-vm-worker-agent
 PORT=8765 ALLOW="" NAME=$(hostname) DCWD=$HOME DIR=$HOME/mcp-vm-worker-agent
 ADMIN_PW=${AGENT_ADMIN_PASSWORD:-} BOOT=1 TLS=0
+AUTH="" ADMIN_ALLOW="" ADMIN_URL="" INTERVAL=""
 while [ $# -gt 0 ]; do
   case $1 in
     --port) PORT=$2; shift 2 ;;
@@ -31,7 +36,11 @@ while [ $# -gt 0 ]; do
     --admin-password) ADMIN_PW=$2; shift 2 ;;
     --no-bootstrap-token) BOOT=0; shift ;;
     --tls) TLS=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    --auth) AUTH=$2; shift 2 ;;
+    --admin-allow) ADMIN_ALLOW=$2; shift 2 ;;
+    --admin-url) ADMIN_URL=$2; NEW_URL=1; shift 2 ;;
+    --register-interval) INTERVAL=$2; shift 2 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)"; exit 2 ;;
   esac
 done
@@ -43,13 +52,31 @@ say() { printf '\n== %s\n' "$*"; }
 sudo -n true 2>/dev/null || sudo -v || { echo "sudo is required."; exit 1; }
 VER=$(cat "$SRC/VERSION")
 
+# Settings not given now are taken from the installed service, so an upgrade does not change them.
+UNIT=/etc/systemd/system/$SERVICE.service
+installed() { [ -f "$UNIT" ] && sed -n "s/^Environment=$1=//p" "$UNIT" | head -1 || true; }
+AUTH=${AUTH:-$(installed AGENT_AUTH)}; AUTH=${AUTH:-token}
+ADMIN_ALLOW=${ADMIN_ALLOW:-$(installed AGENT_ADMIN_ALLOW)}
+ADMIN_URL=${ADMIN_URL:-$(installed AGENT_ADMIN_URL)}
+INTERVAL=${INTERVAL:-$(installed AGENT_REGISTER_INTERVAL)}; INTERVAL=${INTERVAL:-60}
+case $AUTH in
+  token) ;;
+  network)
+    [ -n "$ADMIN_ALLOW" ] || { echo "--auth network needs --admin-allow ADDRESS[,CIDR]."; exit 2; }
+    python3 -c 'import ipaddress,sys; [ipaddress.ip_network(c.strip(), strict=False) for c in sys.argv[1].split(",")]' \
+      "$ADMIN_ALLOW" || { echo "--admin-allow: not a list of addresses: $ADMIN_ALLOW"; exit 2; }
+    BOOT=0 ;;
+  *) echo "--auth must be token or network, not '$AUTH'"; exit 2 ;;
+esac
+
+[ "$AUTH" = network ] && ALLOW=$ADMIN_ALLOW
 if [ -z "$ALLOW" ]; then
   dev=$(ip -4 route show default | awk '{print $5; exit}')
   cidr=$(ip -o -4 addr show dev "$dev" | awk '{print $4; exit}')
   ALLOW=$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_interface(sys.argv[1]).network)' "$cidr")
 fi
 IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
-say "mcp-vm-worker-agent $VER -> $DIR  (port $PORT, allow $ALLOW, name $NAME, ip $IP)"
+say "mcp-vm-worker-agent $VER -> $DIR  (port $PORT, auth $AUTH, allow $ALLOW, name $NAME, ip $IP)"
 
 say "Checking python"
 python3 -c 'import sys; assert sys.version_info >= (3,10), "Python 3.10+ required"; print(sys.version.split()[0])'
@@ -94,7 +121,7 @@ PY="$DIR/venv/bin/python $DIR/server.py"
 NEW_PW=""
 if [ -n "$ADMIN_PW" ]; then
   AGENT_ADMIN_PASSWORD=$ADMIN_PW $PY admin-password >/dev/null; NEW_PW=$ADMIN_PW
-elif [ ! -f "$DIR/admin.json" ]; then
+elif [ "$AUTH" = token ] && [ ! -f "$DIR/admin.json" ]; then
   NEW_PW=$(python3 -c 'import secrets; print(secrets.token_urlsafe(15))')
   AGENT_ADMIN_PASSWORD=$NEW_PW $PY admin-password >/dev/null
 fi
@@ -105,6 +132,9 @@ if [ "$BOOT" = 1 ] && [ "$FIRST" = 1 ]; then
   say "Creating bootstrap token (scopes rest,mcp)"
   BOOT_TOKEN=$($PY token create bootstrap --scopes rest,mcp --quiet)
 fi
+
+# an address given now replaces one sent to /api/admin earlier
+[ -n "${NEW_URL:-}" ] && rm -f "$DIR/admin_server.json"
 
 TLS_ENV="" SCHEME=http CURLK=""
 if [ "$TLS" = 1 ]; then
@@ -135,6 +165,10 @@ Environment=AGENT_NAME=$NAME
 Environment=AGENT_PORT=$PORT
 Environment=AGENT_DEFAULT_CWD=$DCWD
 Environment=AGENT_UI_ALLOW=127.0.0.0/8,::1/128,$ALLOW
+Environment=AGENT_AUTH=$AUTH
+Environment=AGENT_ADMIN_ALLOW=$ADMIN_ALLOW
+Environment=AGENT_ADMIN_URL=$ADMIN_URL
+Environment=AGENT_REGISTER_INTERVAL=$INTERVAL
 $TLS_ENV
 ExecStart=$DIR/run.sh
 Restart=always
@@ -199,7 +233,9 @@ if [ "$RUNNING" != "$VER" ]; then
   exit 1
 fi
 code=$(curl -s $CURLK -o /dev/null -w '%{http_code}' "$URL/ui"); echo "UI: HTTP $code"
-code=$(curl -s $CURLK -o /dev/null -w '%{http_code}' "$URL/api/info"); echo "REST without token: HTTP $code (expect 401)"
+EXPECT=401; [ "$AUTH" = network ] && EXPECT=200
+code=$(curl -s $CURLK -o /dev/null -w '%{http_code}' "$URL/api/info"); echo "REST without token: HTTP $code (expect $EXPECT)"
+[ "$code" = "$EXPECT" ] || { echo "ERROR: unexpected answer from /api/info"; exit 1; }
 if [ -n "$BOOT_TOKEN" ]; then
   curl -fsS $CURLK -H "Authorization: Bearer $BOOT_TOKEN" "$URL/api/info" | head -c 300; echo
 fi
@@ -211,8 +247,12 @@ cat <<EOF
  mcp-vm-worker-agent $VER is running on $NAME
    Service:   $SERVICE   (journalctl -u $SERVICE -f)
    Audit log: $DIR/audit.log
-   Token UI:  $SCHEME://$IP:$PORT/ui   (from $ALLOW)
+   UI:        $SCHEME://$IP:$PORT/ui   (from $ALLOW)
 EOF
+if [ "$AUTH" = network ]; then
+  echo "   Access:    NO TOKENS. Only $ADMIN_ALLOW and this machine may call it."
+  echo "   Registers: ${ADMIN_URL:-nowhere yet (curl -X POST '$SCHEME://127.0.0.1:$PORT/api/admin?ip=ADDRESS')}"
+fi
 [ -n "$NEW_PW" ] && cat <<EOF
 
    UI admin password: $NEW_PW
@@ -229,7 +269,7 @@ EOF
 fi
 cat <<EOF
 
- Tokens grant a shell as $USER. Revoke unused ones in the UI.
+ Whoever may call this agent gets a shell as $USER.
  Uninstall: $SRC/uninstall.sh   (add --purge to delete $DIR)
 =====================================================================
 EOF

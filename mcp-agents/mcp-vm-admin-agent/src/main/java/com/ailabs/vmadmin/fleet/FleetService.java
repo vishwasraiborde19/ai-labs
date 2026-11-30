@@ -109,13 +109,20 @@ public class FleetService {
     void start() {
         restoreStatus();
         long every = Math.max(5, props.status().interval().toSeconds());
-        ticker.scheduleWithFixedDelay(() -> {
-            try {
-                refreshAll();
-            } catch (RuntimeException e) {
-                log.warn("status refresh failed: {}", e.getMessage());
-            }
-        }, 1, every, TimeUnit.SECONDS);
+        ticker.scheduleWithFixedDelay(this::refreshQuietly, 1, every, TimeUnit.SECONDS);
+    }
+
+    /** Check the hosts again without waiting for the next round, for example after one registered. */
+    public void refreshSoon() {
+        ticker.execute(this::refreshQuietly);
+    }
+
+    private void refreshQuietly() {
+        try {
+            refreshAll();
+        } catch (RuntimeException e) {
+            log.warn("status refresh failed: {}", e.getMessage());
+        }
     }
 
     @PreDestroy
