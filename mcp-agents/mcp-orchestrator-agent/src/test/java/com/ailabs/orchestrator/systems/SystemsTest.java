@@ -1,5 +1,6 @@
 package com.ailabs.orchestrator.systems;
 
+import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,7 +9,6 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 class SystemsTest {
 
@@ -35,9 +35,9 @@ class SystemsTest {
 
     @Test
     void walksListPathAndSummarizesHealth() throws Exception {
-        var root = new ObjectMapper().readTree("{\"jenkins\":[{\"name\":\"main\"}],\"kubernetes\":[]}");
+        var root = JsonMapper.builder().build().readTree("{\"jenkins\":[{\"name\":\"main\"}],\"kubernetes\":[]}");
         assertTrue(SystemsService.at(root, "jenkins").isArray());
-        assertEquals("main", SystemsService.at(root, "jenkins").get(0).path("name").asText());
+        assertEquals("main", SystemsService.at(root, "jenkins").get(0).path("name").asString(""));
         assertEquals("v1.30.2 · system:serviceaccount:kube-agent:kube-agent",
                 SystemsService.summary("{\"cluster\":\"p\",\"version\":\"v1.30.2\",\"user\":\"system:serviceaccount:kube-agent:kube-agent\"}"));
         assertEquals("plain text", SystemsService.summary("plain text"));

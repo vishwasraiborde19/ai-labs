@@ -1,5 +1,6 @@
 package com.ailabs.kube.http;
 
+import tools.jackson.core.JacksonException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.CookieManager;
@@ -22,13 +23,14 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Small helpers around {@link java.net.http.HttpClient} shared by every integration. */
 public final class HttpSupport {
 
-    public static final ObjectMapper JSON = new ObjectMapper();
+    public static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
     private static final int MAX_ERROR_BODY = 600;
 
     private HttpSupport() {}
@@ -41,7 +43,7 @@ public final class HttpSupport {
         public JsonNode json() {
             try {
                 return JSON.readTree(body == null || body.isBlank() ? "{}" : body);
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 throw new IllegalStateException("Expected JSON but got: " + truncate(body, 200), e);
             }
         }

@@ -1,5 +1,6 @@
 package com.ailabs.vmadmin.agent;
 
+import tools.jackson.core.JacksonException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,9 +31,10 @@ import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
 import com.ailabs.vmadmin.fleet.Host;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Talks to one mcp-vm-worker-agent over its REST API ({@code /api/*}, token scope {@code rest}) and,
@@ -40,7 +42,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  */
 public class AgentClient {
 
-    public static final ObjectMapper JSON = new ObjectMapper();
+    public static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
 
     private final Host host;
@@ -216,14 +218,14 @@ public class AgentClient {
         }
         JsonNode rpc = parse(text);
         if (rpc.has("error")) {
-            throw new AgentException(502, host.name() + " MCP error: " + rpc.path("error").path("message").asText());
+            throw new AgentException(502, host.name() + " MCP error: " + rpc.path("error").path("message").asString(""));
         }
         JsonNode result = rpc.path("result");
         JsonNode structured = result.path("structuredContent");
-        JsonNode out = structured.isMissingNode() ? parse(result.path("content").path(0).path("text").asText("{}"))
+        JsonNode out = structured.isMissingNode() ? parse(result.path("content").path(0).path("text").asString("{}"))
                 : structured.has("result") && structured.size() == 1 ? structured.get("result") : structured;
         if (result.path("isError").asBoolean(false)) {
-            throw new AgentException(502, host.name() + ": " + result.path("content").path(0).path("text").asText("tool failed"));
+            throw new AgentException(502, host.name() + ": " + result.path("content").path(0).path("text").asString("tool failed"));
         }
         return out;
     }
@@ -275,9 +277,9 @@ public class AgentClient {
         try {
             JsonNode n = JSON.readTree(body);
             if (n.hasNonNull("error")) {
-                msg = n.get("error").asText();
+                msg = n.get("error").asString("");
             }
-        } catch (IOException | RuntimeException ignored) {
+        } catch (RuntimeException ignored) {
             // not JSON
         }
         msg = msg == null ? "" : msg.length() > 400 ? msg.substring(0, 400) + "..." : msg;
@@ -299,7 +301,7 @@ public class AgentClient {
     private JsonNode parse(String s) {
         try {
             return JSON.readTree(s == null || s.isBlank() ? "{}" : s);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new AgentException(502, host.name() + " returned something that is not JSON");
         }
     }

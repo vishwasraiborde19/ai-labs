@@ -31,7 +31,7 @@ import com.ailabs.vmadmin.fleet.Host;
 import com.ailabs.vmadmin.ops.Operations;
 import com.ailabs.vmadmin.secrets.SecretResolver;
 import com.ailabs.vmadmin.secrets.TokenStore;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -162,11 +162,11 @@ public class UiController {
         JsonNode health = c.health(Duration.ofSeconds(5));
         out.put("reachable", true);
         out.put("latencyMs", (System.nanoTime() - t0) / 1_000_000);
-        out.put("version", health.path("version").asText(null));
+        out.put("version", health.path("version").asString(null));
         JsonNode info = c.info(Duration.ofSeconds(5));
         out.put("tokenAccepted", true);
-        out.put("agentName", info.path("name").asText(null));
-        out.put("hostname", info.path("host").asText(null));
+        out.put("agentName", info.path("name").asString(null));
+        out.put("hostname", info.path("host").asString(null));
         out.put("files", health.path("features").toString().contains("fs"));
         return out;
     }

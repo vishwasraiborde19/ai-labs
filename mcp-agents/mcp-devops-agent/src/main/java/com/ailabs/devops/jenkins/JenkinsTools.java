@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import com.ailabs.devops.access.SecretResolver;
 import com.ailabs.devops.config.DevopsProperties.JenkinsServer;
 import com.ailabs.devops.core.Resources;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** Skill: Jenkins access. */
 @Component
@@ -135,10 +135,10 @@ public class JenkinsTools {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("job", job);
         out.put("buildNumber", n);
-        out.put("building", b.path("building").asBoolean());
-        out.put("result", b.path("result").isNull() ? null : b.path("result").asText());
-        out.put("durationSeconds", b.path("duration").asLong() / 1000);
-        out.put("url", b.path("url").asText());
+        out.put("building", b.path("building").asBoolean(false));
+        out.put("result", b.path("result").isNull() ? null : b.path("result").asString(""));
+        out.put("durationSeconds", b.path("duration").asLong(0L) / 1000);
+        out.put("url", b.path("url").asString(""));
         var stages = c.stages(job, n);
         if (stages != null) {
             out.put("stages", stages);

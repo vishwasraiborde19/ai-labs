@@ -31,18 +31,17 @@ import org.springframework.stereotype.Service;
 import com.ailabs.vmadmin.Audit;
 import com.ailabs.vmadmin.config.AdminProperties;
 import com.ailabs.vmadmin.state.StateFile;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.ailabs.vmadmin.fleet.FleetService;
 import com.ailabs.vmadmin.fleet.Host;
 import com.ailabs.vmadmin.guard.CommandGuard;
 import com.ailabs.vmadmin.ops.Operations;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
+import tools.jackson.core.type.TypeReference;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -286,14 +285,14 @@ public class ScheduleService {
             }
             int ok = 0, failed = 0;
             for (Map.Entry<String, Object> e : results.entrySet()) {
-                if (e.getValue() instanceof com.fasterxml.jackson.databind.JsonNode j) {
+                if (e.getValue() instanceof tools.jackson.databind.JsonNode j) {
                     if (j.path("exit_code").isInt() && j.path("exit_code").asInt() == 0) {
                         ok++;
                     } else {
                         failed++;
                     }
-                    String outText = j.path("output").asText("");
-                    e.setValue(Map.of("exit_code", j.path("exit_code").isNull() ? "timeout" : j.path("exit_code").asText(),
+                    String outText = j.path("output").asString("");
+                    e.setValue(Map.of("exit_code", j.path("exit_code").isNull() ? "timeout" : j.path("exit_code").asString(""),
                             "output", outText.length() > 4000 ? "..." + outText.substring(outText.length() - 4000) : outText));
                 } else if (e.getValue() instanceof Map<?, ?> m && m.containsKey("error")) {
                     failed++;

@@ -1,5 +1,6 @@
 package com.ailabs.vmadmin.metrics;
 
+import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,7 +25,8 @@ import com.ailabs.vmadmin.alerts.AlertService;
 import com.ailabs.vmadmin.config.AdminProperties;
 import com.ailabs.vmadmin.fleet.FleetService;
 import com.ailabs.vmadmin.fleet.Host;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -37,7 +39,7 @@ import jakarta.annotation.PreDestroy;
 public class MetricsService {
 
     private static final Logger log = LoggerFactory.getLogger(MetricsService.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
     public record Sample(long t, Double load1, Integer cpus, Double memPct, Double diskPct, Double swapPct,
                          Integer failedUnits, Boolean rebootRequired) {}
@@ -159,7 +161,7 @@ public class MetricsService {
             Files.createDirectories(dir);
             Files.writeString(file(host), JSON.writeValueAsString(s) + "\n", StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.warn("cannot write metrics for {}: {}", host, e.getMessage());
         }
     }
@@ -183,7 +185,7 @@ public class MetricsService {
                             q.addLast(s);
                             keep.add(line);
                         }
-                    } catch (IOException ignored) {
+                    } catch (JacksonException ignored) {
                         // skip a damaged line
                     }
                 }

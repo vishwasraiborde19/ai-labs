@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The resource types a cluster serves (what {@code kubectl api-resources} shows), built from API
@@ -35,9 +35,9 @@ public final class Catalog {
         List<ApiResource> out = new ArrayList<>(parse("", "v1", k.get("/api/v1")));
         for (JsonNode g : k.get("/apis").path("groups")) {
             JsonNode pv = g.path("preferredVersion");
-            String gv = pv.path("groupVersion").asText();
+            String gv = pv.path("groupVersion").asString("");
             try {
-                out.addAll(parse(g.path("name").asText(), pv.path("version").asText(), k.get("/apis/" + gv)));
+                out.addAll(parse(g.path("name").asString(""), pv.path("version").asString(""), k.get("/apis/" + gv)));
             } catch (RuntimeException e) {
                 log.warn("discovery of {} on {} failed: {}", gv, k.name(), e.getMessage());
             }
@@ -48,16 +48,16 @@ public final class Catalog {
     static List<ApiResource> parse(String group, String version, JsonNode list) {
         List<ApiResource> out = new ArrayList<>();
         for (JsonNode r : list.path("resources")) {
-            String name = r.path("name").asText();
+            String name = r.path("name").asString("");
             if (name.isEmpty() || name.contains("/")) {
                 continue; // subresources such as pods/log
             }
             List<String> verbs = new ArrayList<>();
-            r.path("verbs").forEach(v -> verbs.add(v.asText()));
+            r.path("verbs").forEach(v -> verbs.add(v.asString("")));
             List<String> shorts = new ArrayList<>();
-            r.path("shortNames").forEach(v -> shorts.add(v.asText()));
-            out.add(new ApiResource(group, version, r.path("kind").asText(), name, r.path("singularName").asText(""),
-                    r.path("namespaced").asBoolean(), verbs, shorts));
+            r.path("shortNames").forEach(v -> shorts.add(v.asString("")));
+            out.add(new ApiResource(group, version, r.path("kind").asString(""), name, r.path("singularName").asString(""),
+                    r.path("namespaced").asBoolean(false), verbs, shorts));
         }
         return out;
     }

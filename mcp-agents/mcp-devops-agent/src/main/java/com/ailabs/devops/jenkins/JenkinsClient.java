@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 import com.ailabs.devops.config.DevopsProperties.JenkinsServer;
 import com.ailabs.devops.http.HttpSupport;
 import com.ailabs.devops.http.HttpSupport.Resp;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Jenkins REST API over basic auth with a user API token. API-token requests are exempt from CSRF
@@ -115,7 +115,7 @@ public class JenkinsClient {
         if (n.isMissingNode()) {
             throw new IllegalStateException("Job " + job + " has no builds yet");
         }
-        return n.asInt();
+        return n.asInt(0);
     }
 
     /** Stage view (pipeline-stage-view plugin). Returns null when the plugin is missing. */
@@ -130,9 +130,9 @@ public class JenkinsClient {
         List<Map<String, Object>> out = new ArrayList<>();
         for (JsonNode s : r.json().path("stages")) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("name", s.path("name").asText());
-            m.put("status", s.path("status").asText());
-            m.put("durationSeconds", s.path("durationMillis").asLong() / 1000);
+            m.put("name", s.path("name").asString(""));
+            m.put("status", s.path("status").asString(""));
+            m.put("durationSeconds", s.path("durationMillis").asLong(0L) / 1000);
             out.add(m);
         }
         return out;
@@ -188,7 +188,7 @@ public class JenkinsClient {
             }
             JsonNode n = q.path("executable").path("number");
             if (!n.isMissingNode() && !n.isNull()) {
-                return n.asInt();
+                return n.asInt(0);
             }
             if (Instant.now().isAfter(deadline)) {
                 return -1;
@@ -297,7 +297,7 @@ public class JenkinsClient {
 
     private void fetchCrumb() {
         JsonNode c = getJson("/crumbIssuer/api/json");
-        crumb = new String[] {c.path("crumbRequestField").asText("Jenkins-Crumb"), c.path("crumb").asText()};
+        crumb = new String[] {c.path("crumbRequestField").asString("Jenkins-Crumb"), c.path("crumb").asString("")};
     }
 
     private static void sleep(long ms) {

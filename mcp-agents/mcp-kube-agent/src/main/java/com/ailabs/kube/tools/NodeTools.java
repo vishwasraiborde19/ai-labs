@@ -25,7 +25,7 @@ import com.ailabs.kube.k8s.Clusters;
 import com.ailabs.kube.k8s.KubeClient;
 import com.ailabs.kube.k8s.KubeException;
 import com.ailabs.kube.k8s.KubeObjects;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** Skill: look after nodes and capacity: node status, resource usage, cordon and drain. */
 @Component
@@ -45,21 +45,21 @@ public class NodeTools {
         KubeClient k = clusters.client(cluster);
         Map<String, JsonNode> usage = new HashMap<>();
         try {
-            k.get(METRICS + "/nodes").path("items").forEach(m -> usage.put(m.path("metadata").path("name").asText(), m.path("usage")));
+            k.get(METRICS + "/nodes").path("items").forEach(m -> usage.put(m.path("metadata").path("name").asString(""), m.path("usage")));
         } catch (RuntimeException e) {
             // metrics-server not installed or not ready
         }
         List<Map<String, Object>> out = new ArrayList<>();
         for (JsonNode n : k.get("/api/v1/nodes").path("items")) {
             Map<String, Object> row = new LinkedHashMap<>();
-            String name = n.path("metadata").path("name").asText();
+            String name = n.path("metadata").path("name").asString("");
             row.put("name", name);
             row.putAll(KubeObjects.nodeRow(n));
             JsonNode u = usage.get(name);
             if (u != null) {
                 row.put("usage", usageRow(u, n.path("status").path("allocatable")));
             }
-            row.put("age", KubeObjects.age(n.path("metadata").path("creationTimestamp").asText()));
+            row.put("age", KubeObjects.age(n.path("metadata").path("creationTimestamp").asString("")));
             out.add(row);
         }
         return out;
@@ -77,9 +77,9 @@ public class NodeTools {
         try {
             if ("nodes".equalsIgnoreCase(what) || "node".equalsIgnoreCase(what)) {
                 Map<String, JsonNode> alloc = new HashMap<>();
-                k.get("/api/v1/nodes").path("items").forEach(n -> alloc.put(n.path("metadata").path("name").asText(), n.path("status").path("allocatable")));
+                k.get("/api/v1/nodes").path("items").forEach(n -> alloc.put(n.path("metadata").path("name").asString(""), n.path("status").path("allocatable")));
                 for (JsonNode m : k.get(METRICS + "/nodes").path("items")) {
-                    String name = m.path("metadata").path("name").asText();
+                    String name = m.path("metadata").path("name").asString("");
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("node", name);
                     row.putAll(usageRow(m.path("usage"), alloc.getOrDefault(name, HttpSupport.JSON.createObjectNode())));
@@ -92,12 +92,12 @@ public class NodeTools {
                         double cpu = 0;
                         double mem = 0;
                         for (JsonNode ct : m.path("containers")) {
-                            cpu += KubeObjects.cpuMilli(ct.path("usage").path("cpu").asText());
-                            mem += KubeObjects.memMi(ct.path("usage").path("memory").asText());
+                            cpu += KubeObjects.cpuMilli(ct.path("usage").path("cpu").asString(""));
+                            mem += KubeObjects.memMi(ct.path("usage").path("memory").asString(""));
                         }
                         Map<String, Object> row = new LinkedHashMap<>();
-                        row.put("namespace", m.path("metadata").path("namespace").asText());
-                        row.put("pod", m.path("metadata").path("name").asText());
+                        row.put("namespace", m.path("metadata").path("namespace").asString(""));
+                        row.put("pod", m.path("metadata").path("name").asString(""));
                         row.put("cpuMilli", Math.round(cpu));
                         row.put("memoryMi", Math.round(mem));
                         out.add(row);
@@ -149,8 +149,8 @@ public class NodeTools {
         List<String> skipped = new ArrayList<>();
         List<String> blockers = new ArrayList<>();
         for (JsonNode p : k.get("/api/v1/pods" + query("fieldSelector", "spec.nodeName=" + node)).path("items")) {
-            String id = p.path("metadata").path("namespace").asText() + "/" + p.path("metadata").path("name").asText();
-            String phase = p.path("status").path("phase").asText();
+            String id = p.path("metadata").path("namespace").asString("") + "/" + p.path("metadata").path("name").asString("");
+            String phase = p.path("status").path("phase").asString("");
             if (p.path("metadata").path("annotations").has("kubernetes.io/config.mirror")) {
                 skipped.add(id + " (static pod)");
                 continue;
@@ -158,7 +158,7 @@ public class NodeTools {
             String owner = "";
             for (JsonNode ref : p.path("metadata").path("ownerReferences")) {
                 if (ref.path("controller").asBoolean(false)) {
-                    owner = ref.path("kind").asText();
+                    owner = ref.path("kind").asString("");
                 }
             }
             if (owner.equals("DaemonSet")) {
@@ -181,7 +181,7 @@ public class NodeTools {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("node", node);
         List<String> plan = toEvict.stream()
-                .map(p -> p.path("metadata").path("namespace").asText() + "/" + p.path("metadata").path("name").asText()).toList();
+                .map(p -> p.path("metadata").path("namespace").asString("") + "/" + p.path("metadata").path("name").asString("")).toList();
         if (!blockers.isEmpty() || Boolean.TRUE.equals(dryRun)) {
             out.put("state", !blockers.isEmpty() ? "blocked, nothing changed" : "dry run, nothing changed");
             out.put("wouldEvict", plan);
@@ -200,8 +200,8 @@ public class NodeTools {
         while (!pending.isEmpty() && Instant.now().isBefore(deadline)) {
             List<JsonNode> retry = new ArrayList<>();
             for (JsonNode p : pending) {
-                String ns = p.path("metadata").path("namespace").asText();
-                String name = p.path("metadata").path("name").asText();
+                String ns = p.path("metadata").path("namespace").asString("");
+                String name = p.path("metadata").path("name").asString("");
                 String body = "{\"apiVersion\":\"policy/v1\",\"kind\":\"Eviction\",\"metadata\":{\"name\":\"" + name
                         + "\",\"namespace\":\"" + ns + "\"}}";
                 try {
@@ -250,10 +250,10 @@ public class NodeTools {
     }
 
     static Map<String, Object> usageRow(JsonNode usage, JsonNode allocatable) {
-        double cpu = KubeObjects.cpuMilli(usage.path("cpu").asText());
-        double mem = KubeObjects.memMi(usage.path("memory").asText());
-        double cpuCap = KubeObjects.cpuMilli(allocatable.path("cpu").asText());
-        double memCap = KubeObjects.memMi(allocatable.path("memory").asText());
+        double cpu = KubeObjects.cpuMilli(usage.path("cpu").asString(""));
+        double mem = KubeObjects.memMi(usage.path("memory").asString(""));
+        double cpuCap = KubeObjects.cpuMilli(allocatable.path("cpu").asString(""));
+        double memCap = KubeObjects.memMi(allocatable.path("memory").asString(""));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("cpuMilli", Math.round(cpu));
         if (cpuCap > 0) {

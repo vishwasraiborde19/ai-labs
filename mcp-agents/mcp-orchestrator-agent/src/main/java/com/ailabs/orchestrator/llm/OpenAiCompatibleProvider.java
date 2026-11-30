@@ -1,5 +1,6 @@
 package com.ailabs.orchestrator.llm;
 
+import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -9,11 +10,12 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Any OpenAI-compatible {@code /chat/completions} endpoint (Ollama, vLLM, LM Studio, LiteLLM...), for running
@@ -21,7 +23,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  */
 final class OpenAiCompatibleProvider implements Llm.Provider {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 
     private final LlmSettings.ProviderConfig cfg;
@@ -60,12 +62,12 @@ final class OpenAiCompatibleProvider implements Llm.Provider {
             if (cfg.maxTokens != null) body.put("max_tokens", cfg.maxTokens);
             JsonNode resp = post(body);
             JsonNode usage = resp.path("usage");
-            req.listener().usage(usage.path("prompt_tokens").asLong(), usage.path("completion_tokens").asLong());
+            req.listener().usage(usage.path("prompt_tokens").asLong(0L), usage.path("completion_tokens").asLong(0L));
             JsonNode choice = resp.path("choices").path(0);
             JsonNode msg = choice.path("message");
             if (msg.isMissingNode()) throw new Llm.LlmException("unexpected response: " + resp.toString());
             messages.add(msg);
-            String text = msg.path("content").asText("");
+            String text = msg.path("content").asString("");
             if (!text.isBlank()) {
                 lastText = text;
                 req.listener().say(text);
@@ -74,22 +76,22 @@ final class OpenAiCompatibleProvider implements Llm.Provider {
             if (calls.isArray() && !calls.isEmpty()) {
                 for (JsonNode call : calls) {
                     req.listener().checkCancelled();
-                    String name = call.path("function").path("name").asText();
+                    String name = call.path("function").path("name").asString("");
                     Map<String, Object> args;
                     try {
-                        String raw = call.path("function").path("arguments").asText("{}");
+                        String raw = call.path("function").path("arguments").asString("{}");
                         args = raw.isBlank() ? Map.of() : JSON.readValue(raw, MAP);
-                    } catch (IOException e) {
+                    } catch (JacksonException e) {
                         args = null;
                     }
                     Llm.Outcome out = args == null ? Llm.Outcome.error("arguments were not valid JSON")
                             : req.handler().call(toMcp.getOrDefault(name, name), args);
-                    messages.addObject().put("role", "tool").put("tool_call_id", call.path("id").asText())
+                    messages.addObject().put("role", "tool").put("tool_call_id", call.path("id").asString(""))
                             .put("content", (out.error() ? "ERROR: " : "") + out.text());
                 }
                 continue;
             }
-            return new Llm.Result(lastText, turn, choice.path("finish_reason").asText(""), model);
+            return new Llm.Result(lastText, turn, choice.path("finish_reason").asString(""), model);
         }
         return new Llm.Result(lastText + "\n\n[stopped after " + req.maxTurns() + " turns]", req.maxTurns(), "max_turns", model);
     }
@@ -108,7 +110,7 @@ final class OpenAiCompatibleProvider implements Llm.Provider {
                 throw new Llm.LlmException("LLM HTTP " + r.statusCode() + ": " + (s.length() > 400 ? s.substring(0, 400) : s));
             }
             return JSON.readTree(r.body());
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new Llm.LlmException("cannot reach " + base + ": " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

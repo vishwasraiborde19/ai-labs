@@ -28,9 +28,9 @@ import com.ailabs.kube.k8s.ApiResource;
 import com.ailabs.kube.k8s.Clusters;
 import com.ailabs.kube.k8s.KubeClient;
 import com.ailabs.kube.k8s.KubeObjects;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.MappingIterator;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.MissingNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Skill: read and change any object in the cluster, like kubectl get / describe / apply / patch / delete. */
 @Component
@@ -71,7 +71,7 @@ public class ResourceTools {
             JsonNode list = k.get(r.collectionPath(ns)
                     + query("labelSelector", labelSelector, "fieldSelector", fieldSelector, "limit", String.valueOf(left)));
             list.path("items").forEach(o -> rows.add(KubeObjects.row(r.kind(), o)));
-            if (!list.path("metadata").path("continue").asText("").isEmpty()) {
+            if (!list.path("metadata").path("continue").asString("").isEmpty()) {
                 more = true;
             }
         }
@@ -130,7 +130,7 @@ public class ResourceTools {
             out.put("labels", meta.path("labels"));
         }
         List<String> owners = new ArrayList<>();
-        meta.path("ownerReferences").forEach(ref -> owners.add(ref.path("kind").asText() + "/" + ref.path("name").asText()));
+        meta.path("ownerReferences").forEach(ref -> owners.add(ref.path("kind").asString("") + "/" + ref.path("name").asString("")));
         if (!owners.isEmpty()) {
             out.put("ownedBy", owners);
         }
@@ -154,8 +154,8 @@ public class ResourceTools {
             List<String> notReady = new ArrayList<>();
             if (eps != null) {
                 for (JsonNode s : eps.path("subsets")) {
-                    s.path("addresses").forEach(a -> ready.add(a.path("ip").asText() + " (" + a.path("targetRef").path("name").asText() + ")"));
-                    s.path("notReadyAddresses").forEach(a -> notReady.add(a.path("ip").asText() + " (" + a.path("targetRef").path("name").asText() + ")"));
+                    s.path("addresses").forEach(a -> ready.add(a.path("ip").asString("") + " (" + a.path("targetRef").path("name").asString("") + ")"));
+                    s.path("notReadyAddresses").forEach(a -> notReady.add(a.path("ip").asString("") + " (" + a.path("targetRef").path("name").asString("") + ")"));
                 }
             }
             out.put("endpoints", Map.of("ready", ready, "notReady", notReady));
@@ -180,9 +180,9 @@ public class ResourceTools {
         record Item(ApiResource r, String ns, String name, ObjectNode body) {}
         List<Item> items = new ArrayList<>();
         for (ObjectNode d : docs) {
-            String apiVersion = d.path("apiVersion").asText("");
-            String kind = d.path("kind").asText("");
-            String name = d.path("metadata").path("name").asText("");
+            String apiVersion = d.path("apiVersion").asString("");
+            String kind = d.path("kind").asString("");
+            String name = d.path("metadata").path("name").asString("");
             if (apiVersion.isEmpty() || kind.isEmpty() || name.isEmpty()) {
                 throw new IllegalArgumentException("Every document needs apiVersion, kind and metadata.name"
                         + (kind.isEmpty() ? "" : " (" + kind + " " + name + ")"));
@@ -193,7 +193,7 @@ public class ResourceTools {
             ApiResource r = k.catalog().forManifest(apiVersion, kind);
             String ns = null;
             if (r.namespaced()) {
-                ns = d.path("metadata").path("namespace").asText(blank(namespace) ? "default" : namespace);
+                ns = d.path("metadata").path("namespace").asString(blank(namespace) ? "default" : namespace);
                 ((ObjectNode) d.path("metadata")).put("namespace", ns);
             } else if (d.path("metadata") instanceof ObjectNode m) {
                 m.remove("namespace");
@@ -210,7 +210,7 @@ public class ResourceTools {
             JsonNode after = k.patch(path + query("fieldManager", FIELD_MANAGER, "force", Boolean.TRUE.equals(force) ? "true" : null,
                     "dryRun", dry ? "All" : null), "application/apply-patch+yaml", it.body().toString());
             String action = before == null ? "created"
-                    : before.path("metadata").path("resourceVersion").asText().equals(after.path("metadata").path("resourceVersion").asText())
+                    : before.path("metadata").path("resourceVersion").asString("").equals(after.path("metadata").path("resourceVersion").asString(""))
                     ? "unchanged" : "configured";
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("object", it.r().display() + "/" + it.name());
@@ -247,7 +247,8 @@ public class ResourceTools {
         };
         JsonNode body;
         try {
-            body = KubeObjects.YAML.readTree(patch);
+            List<JsonNode> parsed = KubeObjects.readYaml(patch);
+            body = parsed.isEmpty() ? MissingNode.getInstance() : parsed.get(0);
         } catch (IOException e) {
             throw new IllegalArgumentException("patch is not valid JSON/YAML: " + e.getMessage());
         }
@@ -311,16 +312,15 @@ public class ResourceTools {
             throw new IllegalArgumentException("manifest is empty");
         }
         List<ObjectNode> docs = new ArrayList<>();
-        try (MappingIterator<JsonNode> it = KubeObjects.YAML.readerFor(JsonNode.class).readValues(manifest)) {
-            while (it.hasNext()) {
-                JsonNode d = it.next();
+        try {
+            for (JsonNode d : KubeObjects.readYaml(manifest)) {
                 if (d == null || d.isNull() || d.isMissingNode() || (d.isObject() && d.isEmpty())) {
                     continue;
                 }
                 if (!d.isObject()) {
                     throw new IllegalArgumentException("Each manifest document must be an object");
                 }
-                if (d.path("kind").asText().endsWith("List") && d.has("items")) {
+                if (d.path("kind").asString("").endsWith("List") && d.has("items")) {
                     d.path("items").forEach(i -> docs.add((ObjectNode) i));
                 } else {
                     docs.add((ObjectNode) d);
@@ -340,8 +340,8 @@ public class ResourceTools {
 
     static List<Map<String, Object>> containers(JsonNode pod) {
         Map<String, JsonNode> statuses = new LinkedHashMap<>();
-        pod.path("status").path("initContainerStatuses").forEach(s -> statuses.put("init:" + s.path("name").asText(), s));
-        pod.path("status").path("containerStatuses").forEach(s -> statuses.put(s.path("name").asText(), s));
+        pod.path("status").path("initContainerStatuses").forEach(s -> statuses.put("init:" + s.path("name").asString(""), s));
+        pod.path("status").path("containerStatuses").forEach(s -> statuses.put(s.path("name").asString(""), s));
         List<Map<String, Object>> out = new ArrayList<>();
         List<JsonNode> specs = new ArrayList<>();
         pod.path("spec").path("initContainers").forEach(specs::add);
@@ -349,17 +349,17 @@ public class ResourceTools {
         pod.path("spec").path("containers").forEach(specs::add);
         for (int i = 0; i < specs.size(); i++) {
             JsonNode spec = specs.get(i);
-            String key = (i < inits ? "init:" : "") + spec.path("name").asText();
+            String key = (i < inits ? "init:" : "") + spec.path("name").asString("");
             JsonNode s = statuses.get(key);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", key);
-            m.put("image", spec.path("image").asText());
+            m.put("image", spec.path("image").asString(""));
             if (spec.has("resources")) {
                 m.put("resources", spec.path("resources"));
             }
             if (s != null) {
-                m.put("ready", s.path("ready").asBoolean());
-                m.put("restarts", s.path("restartCount").asInt());
+                m.put("ready", s.path("ready").asBoolean(false));
+                m.put("restarts", s.path("restartCount").asInt(0));
                 m.put("state", state(s.path("state")));
                 if (!s.path("lastState").isEmpty()) {
                     m.put("lastState", state(s.path("lastState")));
@@ -372,16 +372,16 @@ public class ResourceTools {
 
     static String state(JsonNode st) {
         if (st.has("running")) {
-            return "running since " + st.path("running").path("startedAt").asText();
+            return "running since " + st.path("running").path("startedAt").asString("");
         }
         if (st.has("waiting")) {
             JsonNode w = st.path("waiting");
-            return "waiting: " + w.path("reason").asText() + (w.has("message") ? " - " + HttpSupport.truncate(w.path("message").asText(), 400) : "");
+            return "waiting: " + w.path("reason").asString("") + (w.has("message") ? " - " + HttpSupport.truncate(w.path("message").asString(""), 400) : "");
         }
         if (st.has("terminated")) {
             JsonNode t = st.path("terminated");
-            return "terminated: " + t.path("reason").asText() + " exitCode=" + t.path("exitCode").asInt()
-                    + " at " + t.path("finishedAt").asText() + (t.has("message") ? " - " + HttpSupport.truncate(t.path("message").asText(), 400) : "");
+            return "terminated: " + t.path("reason").asString("") + " exitCode=" + t.path("exitCode").asInt(0)
+                    + " at " + t.path("finishedAt").asString("") + (t.has("message") ? " - " + HttpSupport.truncate(t.path("message").asString(""), 400) : "");
         }
         return "unknown";
     }

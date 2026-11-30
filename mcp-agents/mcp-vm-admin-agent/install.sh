@@ -9,7 +9,7 @@
 #     --home DIR            data dir: fleet.yml, tokens.yml, logs        (default ~/.vm-admin)
 #     --jar FILE            jar to install        (default: ./mcp-vm-admin-agent.jar or ./target/...)
 #     --build               run "mvn package" first (source tree only)
-#     --java FILE           java 21+ binary                              (default: java on PATH)
+#     --java FILE           java 25+ binary                              (default: java on PATH)
 #     --java-opts "OPTS"    extra JVM options, e.g. "-Xmx512m"
 #     --no-mcp-token        don't generate ~/.vm-admin/mcp.token (MCP endpoint stays off)
 #     --import-from DIR     copy hosts, tokens, schedules, metrics and state from an existing data dir
@@ -51,33 +51,33 @@ esac
 
 # ------------------------------------------------------------------ java
 java_major() { "$1" -version 2>&1 | awk -F'"' '/version/ {split($2, v, "."); print (v[1] == "1" ? v[2] : v[1]); exit}'; }
-java_ok() { [ -n "$1" ] && [ -x "$1" ] && [ "$(java_major "$1" 2>/dev/null || echo 0)" -ge 21 ] 2>/dev/null; }
-say "Checking java (21+)"
+java_ok() { [ -n "$1" ] && [ -x "$1" ] && [ "$(java_major "$1" 2>/dev/null || echo 0)" -ge 25 ] 2>/dev/null; }
+say "Checking java (25+)"
 [ -n "$JAVA" ] || JAVA=$(command -v java || true)
 if ! java_ok "$JAVA"; then
-  echo "java 21+ not found, installing a headless JRE"
-  if command -v apt-get >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jre-headless
-  elif command -v dnf >/dev/null; then sudo dnf install -y -q java-21-openjdk-headless
-  else echo "Install Java 21+ and re-run (or pass --java /path/to/java)."; exit 1; fi
+  echo "java 25+ not found, installing a headless JRE"
+  if command -v apt-get >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-25-jre-headless
+  elif command -v dnf >/dev/null; then sudo dnf install -y -q java-25-openjdk-headless
+  else echo "Install Java 25+ and re-run (or pass --java /path/to/java)."; exit 1; fi
   JAVA=$(command -v java)
 fi
 JAVA=$(readlink -f "$JAVA")
-java_ok "$JAVA" || { echo "$JAVA is not Java 21+"; exit 1; }
+java_ok "$JAVA" || { echo "$JAVA is not Java 25+"; exit 1; }
 echo "$JAVA ($("$JAVA" -version 2>&1 | head -1))"
 
 # ------------------------------------------------------------------ jar
 if [ "$BUILD" = 1 ]; then
   [ -f "$SRC/pom.xml" ] || { echo "--build needs the source tree (pom.xml)"; exit 1; }
   command -v mvn >/dev/null || { echo "--build needs Maven (mvn) on PATH"; exit 1; }
-  # Build with the same Java 21+ found above, not whatever JAVA_HOME points to (often an older JDK,
-  # which fails with "release version 21 not supported"). A JRE has no javac, so add the JDK if needed.
+  # Build with the same Java 25+ found above, not whatever JAVA_HOME points to (often an older JDK,
+  # which fails with "release version 25 not supported"). A JRE has no javac, so add the JDK if needed.
   JDK_HOME=$(dirname "$(dirname "$JAVA")")
   if [ ! -x "$JDK_HOME/bin/javac" ]; then
     echo "$JDK_HOME has no javac (JRE only), installing the JDK to build"
-    if command -v apt-get >/dev/null; then sudo apt-get install -y -qq openjdk-21-jdk-headless
-    elif command -v dnf >/dev/null; then sudo dnf install -y -q java-21-openjdk-devel
+    if command -v apt-get >/dev/null; then sudo apt-get install -y -qq openjdk-25-jdk-headless
+    elif command -v dnf >/dev/null; then sudo dnf install -y -q java-25-openjdk-devel
     fi
-    [ -x "$JDK_HOME/bin/javac" ] || { echo "No javac in $JDK_HOME. Install a JDK 21+ or build yourself and drop --build."; exit 1; }
+    [ -x "$JDK_HOME/bin/javac" ] || { echo "No javac in $JDK_HOME. Install a JDK 25+ or build yourself and drop --build."; exit 1; }
   fi
   say "Building (mvn package, JAVA_HOME=$JDK_HOME)"
   (cd "$SRC" && JAVA_HOME=$JDK_HOME mvn -q package)

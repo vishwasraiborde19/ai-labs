@@ -17,13 +17,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 
 class McpClientTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
     @Test
     void readsResponseFromEventStream() throws IOException {
@@ -31,7 +32,7 @@ class McpClientTest {
                 + "data: {\"jsonrpc\":\"2.0\",\"id\":7,\n"
                 + "data: \"result\":{\"ok\":true}}\n\n";
         JsonNode n = HttpMcpClient.readSse(new ByteArrayInputStream(sse.getBytes(StandardCharsets.UTF_8)), 7);
-        assertTrue(n.path("result").path("ok").asBoolean());
+        assertTrue(n.path("result").path("ok").asBoolean(false));
     }
 
     @Test
@@ -53,7 +54,7 @@ class McpClientTest {
                 ex.close();
                 return;
             }
-            String method = req.path("method").asText();
+            String method = req.path("method").asString("");
             if (!req.has("id")) {
                 ex.sendResponseHeaders(202, -1);
                 ex.close();
@@ -69,11 +70,11 @@ class McpClientTest {
                 case "tools/list" -> Map.of("tools", List.of(Map.of("name", "echo", "description", "Echo",
                         "inputSchema", Map.of("type", "object", "properties", Map.of("msg", Map.of("type", "string"))))));
                 case "tools/call" -> Map.of("content", List.of(Map.of("type", "text",
-                        "text", "echo: " + req.path("params").path("arguments").path("msg").asText())));
+                        "text", "echo: " + req.path("params").path("arguments").path("msg").asString(""))));
                 default -> Map.of();
             };
             byte[] body;
-            String json = JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", req.get("id").asLong(), "result", result));
+            String json = JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", req.get("id").asLong(0L), "result", result));
             if ("tools/call".equals(method)) {
                 ex.getResponseHeaders().add("Content-Type", "text/event-stream");
                 body = ("data: " + json + "\n\n").getBytes(StandardCharsets.UTF_8);

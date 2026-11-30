@@ -7,10 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Minimal MCP client (JSON-RPC 2.0): initialize, tools/list, tools/call, ping. Transports are subclasses.
@@ -20,7 +21,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 public abstract class McpClient implements AutoCloseable {
 
     public static final String PROTOCOL_VERSION = "2025-06-18";
-    protected static final ObjectMapper JSON = new ObjectMapper();
+    protected static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
     private static final Duration SHORT = Duration.ofSeconds(30);
 
@@ -53,7 +54,7 @@ public abstract class McpClient implements AutoCloseable {
         JsonNode resp = send(req, timeout);
         if (resp.hasNonNull("error")) {
             JsonNode e = resp.get("error");
-            throw new McpException(method + " failed: " + e.path("message").asText(e.toString()));
+            throw new McpException(method + " failed: " + e.path("message").asString(e.toString()));
         }
         return resp.path("result");
     }
@@ -67,8 +68,8 @@ public abstract class McpClient implements AutoCloseable {
         params.put("clientInfo", Map.of("name", "mcp-orchestrator-agent", "version", "0.1.0"));
         JsonNode r = request("initialize", params, SHORT);
         JsonNode si = r.path("serverInfo");
-        McpServerInfo i = new McpServerInfo(si.path("name").asText(""), si.path("version").asText(""),
-                r.path("protocolVersion").asText(PROTOCOL_VERSION), r.path("instructions").asText(""));
+        McpServerInfo i = new McpServerInfo(si.path("name").asString(""), si.path("version").asString(""),
+                r.path("protocolVersion").asString(PROTOCOL_VERSION), r.path("instructions").asString(""));
         ObjectNode n = JSON.createObjectNode();
         n.put("jsonrpc", "2.0");
         n.put("method", "notifications/initialized");
@@ -86,10 +87,10 @@ public abstract class McpClient implements AutoCloseable {
                 Map<String, Object> schema = t.hasNonNull("inputSchema") ? JSON.convertValue(t.get("inputSchema"), MAP)
                         : Map.of("type", "object", "properties", Map.of());
                 Map<String, Object> ann = t.hasNonNull("annotations") ? JSON.convertValue(t.get("annotations"), MAP) : Map.of();
-                tools.add(new McpTool(t.path("name").asText(), t.path("title").asText(null),
-                        t.path("description").asText(""), schema, ann));
+                tools.add(new McpTool(t.path("name").asString(""), t.path("title").asString(null),
+                        t.path("description").asString(""), schema, ann));
             }
-            cursor = r.path("nextCursor").asText(null);
+            cursor = r.path("nextCursor").asString(null);
             if (cursor == null || cursor.isBlank()) break;
         }
         return tools;
@@ -108,15 +109,15 @@ public abstract class McpClient implements AutoCloseable {
         StringBuilder sb = new StringBuilder();
         for (JsonNode c : result.path("content")) {
             if (!sb.isEmpty()) sb.append('\n');
-            switch (c.path("type").asText()) {
-                case "text" -> sb.append(c.path("text").asText());
-                case "image", "audio" -> sb.append('[').append(c.path("type").asText()).append(' ')
-                        .append(c.path("mimeType").asText()).append(']');
+            switch (c.path("type").asString("")) {
+                case "text" -> sb.append(c.path("text").asString(""));
+                case "image", "audio" -> sb.append('[').append(c.path("type").asString("")).append(' ')
+                        .append(c.path("mimeType").asString("")).append(']');
                 case "resource" -> {
                     JsonNode res = c.path("resource");
-                    sb.append(res.hasNonNull("text") ? res.get("text").asText() : "[resource " + res.path("uri").asText() + "]");
+                    sb.append(res.hasNonNull("text") ? res.get("text").asString("") : "[resource " + res.path("uri").asString("") + "]");
                 }
-                case "resource_link" -> sb.append("[link ").append(c.path("uri").asText()).append(']');
+                case "resource_link" -> sb.append("[link ").append(c.path("uri").asString("")).append(']');
                 default -> sb.append(c.toString());
             }
         }

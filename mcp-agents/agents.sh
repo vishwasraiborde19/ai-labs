@@ -42,10 +42,10 @@ running() {
 port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 check_java() {
-  command -v "$JAVA" >/dev/null || die "java not found; install JDK 21 or set JAVA=/path/to/java"
+  command -v "$JAVA" >/dev/null || die "java not found; install JDK 25 or set JAVA=/path/to/java"
   local v
   v="$("$JAVA" -version 2>&1 | awk -F'"' '/version/ {print $2}' | cut -d. -f1)"
-  [[ -n $v && $v -ge 21 ]] || die "Java 21+ needed, found '$("$JAVA" -version 2>&1 | head -1)'"
+  [[ -n $v && $v -ge 25 ]] || die "Java 25+ needed, found '$("$JAVA" -version 2>&1 | head -1)'"
 }
 
 build() {

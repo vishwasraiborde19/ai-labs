@@ -1,6 +1,8 @@
 # Built-in defaults. Your resources go in an external file, by default ~/.devops-agent/config.yml
 # (override with DEVOPS_AGENT_CONFIG). See config/config.example.yml.
 spring:
+  jackson:
+    use-jackson2-defaults: true    # read and write JSON as before the move to Jackson 3
   application:
     name: mcp-devops-agent
   main:

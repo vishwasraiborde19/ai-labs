@@ -15,7 +15,7 @@ import com.ailabs.devops.jenkins.JenkinsClient;
 import com.ailabs.devops.jenkins.JenkinsTools;
 import com.ailabs.devops.jenkins.JenkinsXml;
 import com.ailabs.devops.kubernetes.KubeClient;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** Skills: build a pipeline, run it end to end, verify a release. */
 @Component
@@ -88,8 +88,8 @@ public class PipelineTools {
         }
         JsonNode b = c.awaitFinish(job, n, timeout.minus(Duration.between(start, Instant.now())));
         out.putAll(JenkinsTools.describeBuild(c, job, n, b));
-        boolean building = b.path("building").asBoolean();
-        String result = b.path("result").asText("");
+        boolean building = b.path("building").asBoolean(false);
+        String result = b.path("result").asString("");
         if (building) {
             out.put("state", "still running; poll jenkins_build_status");
         } else if (!"SUCCESS".equals(result)) {

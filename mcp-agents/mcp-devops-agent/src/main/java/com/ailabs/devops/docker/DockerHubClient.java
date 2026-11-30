@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 import com.ailabs.devops.config.DevopsProperties.DockerRegistry;
 import com.ailabs.devops.http.HttpSupport;
 import com.ailabs.devops.http.HttpSupport.Resp;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Docker Hub's web API (hub.docker.com/v2), used to confirm that a pipeline really pushed an image
@@ -60,10 +60,10 @@ public class DockerHubClient {
         JsonNode r = get("/v2/repositories/" + repo + "/", "Repository " + repo);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("repository", repo);
-        m.put("private", r.path("is_private").asBoolean());
-        m.put("lastUpdated", r.path("last_updated").asText());
-        m.put("pullCount", r.path("pull_count").asLong());
-        m.put("description", r.path("description").asText());
+        m.put("private", r.path("is_private").asBoolean(false));
+        m.put("lastUpdated", r.path("last_updated").asString(""));
+        m.put("pullCount", r.path("pull_count").asLong(0L));
+        m.put("description", r.path("description").asString(""));
         return m;
     }
 
@@ -95,12 +95,12 @@ public class DockerHubClient {
 
     private static Map<String, Object> tag(JsonNode t) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("tag", t.path("name").asText());
-        m.put("lastUpdated", t.path("last_updated").asText());
-        m.put("digest", t.path("digest").asText(null));
-        m.put("sizeBytes", t.path("full_size").asLong());
+        m.put("tag", t.path("name").asString(""));
+        m.put("lastUpdated", t.path("last_updated").asString(""));
+        m.put("digest", t.path("digest").asString(null));
+        m.put("sizeBytes", t.path("full_size").asLong(0L));
         List<String> platforms = new ArrayList<>();
-        t.path("images").forEach(i -> platforms.add(i.path("os").asText() + "/" + i.path("architecture").asText()));
+        t.path("images").forEach(i -> platforms.add(i.path("os").asString("") + "/" + i.path("architecture").asString("")));
         m.put("platforms", platforms);
         return m;
     }
@@ -145,7 +145,7 @@ public class DockerHubClient {
         if (!r.ok()) {
             throw new IllegalStateException("Docker Hub login as " + cfg.username() + " failed: HTTP " + r.status());
         }
-        jwt = r.json().path("token").asText(null);
+        jwt = r.json().path("token").asString(null);
         jwtExpires = Instant.now().plus(Duration.ofMinutes(20));
         return jwt == null ? null : "Bearer " + jwt;
     }

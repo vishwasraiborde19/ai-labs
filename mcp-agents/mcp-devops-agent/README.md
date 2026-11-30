@@ -1,6 +1,6 @@
 # mcp-devops-agent
 
-An MCP server in Java (Spring Boot 3.5, Spring AI 1.1) that gives Claude a CI/CD toolbox:
+An MCP server in Java (Spring Boot 4.2, Spring AI 2.1) that gives Claude a CI/CD toolbox:
 - create Jenkins pipelines that build a project, push the image to Docker Hub, deploy it to
   Kubernetes and run a health check;
 - run those pipelines and verify the release;
@@ -12,7 +12,7 @@ do and which tool covers each skill.
 
 ## Build
 
-Needs JDK 21 and Maven 3.9+.
+Needs JDK 25 and Maven 3.9+.
 
 ```bash
 mvn -q package            # runs the unit tests, produces target/mcp-devops-agent.jar

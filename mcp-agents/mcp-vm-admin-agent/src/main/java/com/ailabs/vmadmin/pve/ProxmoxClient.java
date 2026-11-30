@@ -1,5 +1,6 @@
 package com.ailabs.vmadmin.pve;
 
+import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.net.Socket;
 import java.net.URI;
@@ -22,8 +23,9 @@ import org.springframework.stereotype.Component;
 
 import com.ailabs.vmadmin.agent.AgentClient;
 import com.ailabs.vmadmin.secrets.SecretResolver;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Proxmox VE REST API ({@code /api2/json}) with an API token. Any cluster node can answer for the
@@ -34,7 +36,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class ProxmoxClient {
 
     private static final Logger log = LoggerFactory.getLogger(ProxmoxClient.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
     /** A non-2xx answer from Proxmox. Extends IllegalStateException so the UI shows it as a 502 with the message. */
     public static class PveException extends IllegalStateException {
@@ -109,7 +111,7 @@ public class ProxmoxClient {
                     throw new PveException(sc, "Proxmox " + path + ": HTTP " + sc + " " + reason);
                 }
                 errors.add(base + ": HTTP " + sc + " " + reason);
-            } catch (IOException e) {
+            } catch (IOException | JacksonException e) {
                 errors.add(base + ": " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

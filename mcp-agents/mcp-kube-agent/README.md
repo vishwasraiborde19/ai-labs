@@ -1,6 +1,6 @@
 # mcp-kube-agent
 
-An MCP server in Java (Spring Boot 3.5, Spring AI 1.1) that lets Claude manage Kubernetes clusters
+An MCP server in Java (Spring Boot 4.2, Spring AI 2.1) that lets Claude manage Kubernetes clusters
 through a **service account**: inspect anything, troubleshoot, deploy and roll back, scale, and look
 after nodes. It talks straight to the Kubernetes API (no kubectl needed) and works on any resource
 type the cluster serves, CRDs included.
@@ -36,7 +36,7 @@ shows.
 
 ## 2. Build
 
-Needs JDK 21 and Maven 3.6.3+.
+Needs JDK 25 and Maven 3.6.3+.
 
 ```bash
 mvn -q package            # runs the unit tests, produces target/mcp-kube-agent.jar

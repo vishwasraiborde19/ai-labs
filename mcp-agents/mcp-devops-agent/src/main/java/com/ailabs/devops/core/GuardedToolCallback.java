@@ -1,5 +1,6 @@
 package com.ailabs.devops.core;
 
+import tools.jackson.core.JacksonException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ToolContext;
@@ -65,7 +66,7 @@ public class GuardedToolCallback implements ToolCallback {
         if (result != null && result.length() >= 2 && result.startsWith("\"") && result.endsWith("\"")) {
             try {
                 return HttpSupport.JSON.readValue(result, String.class);
-            } catch (java.io.IOException e) {
+            } catch (JacksonException e) {
                 return result;
             }
         }

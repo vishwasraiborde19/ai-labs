@@ -19,7 +19,7 @@ import com.ailabs.vmadmin.fleet.FleetService;
 import com.ailabs.vmadmin.metrics.MetricsService;
 import com.ailabs.vmadmin.ops.HostAdmin;
 import com.ailabs.vmadmin.schedule.ScheduleService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** Services, packages, logs, metrics, alerts, schedules, file sync, token rotation and the web terminal. */
 @RestController

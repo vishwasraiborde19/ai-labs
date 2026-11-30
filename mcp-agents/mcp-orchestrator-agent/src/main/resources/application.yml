@@ -1,6 +1,8 @@
 # Built-in defaults. Override in ~/.orchestrator/config.yml (ORCHESTRATOR_CONFIG); see config/config.example.yml.
 # Agents, chains and LLM settings are edited in the UI and live in ~/.orchestrator (ORCHESTRATOR_HOME).
 spring:
+  jackson:
+    use-jackson2-defaults: true    # read and write JSON as before the move to Jackson 3
   application:
     name: mcp-orchestrator-agent
   main:

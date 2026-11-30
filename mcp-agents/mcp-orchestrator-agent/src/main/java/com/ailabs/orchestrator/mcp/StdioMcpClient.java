@@ -1,5 +1,6 @@
 package com.ailabs.orchestrator.mcp;
 
+import tools.jackson.core.JacksonException;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -21,8 +22,8 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * MCP over stdio: starts the agent as a child process (e.g. {@code java -jar mcp-kube-agent.jar}) and exchanges
@@ -74,11 +75,11 @@ public final class StdioMcpClient extends McpClient {
                 JsonNode n;
                 try {
                     n = JSON.readTree(line);
-                } catch (IOException e) {
+                } catch (JacksonException e) {
                     continue;
                 }
                 if (n.has("id") && (n.has("result") || n.has("error"))) {
-                    CompletableFuture<JsonNode> f = pending.remove(n.get("id").asLong());
+                    CompletableFuture<JsonNode> f = pending.remove(n.get("id").asLong(0L));
                     if (f != null) f.complete(n);
                 } else if (n.has("id") && n.has("method")) {
                     answerServerRequest(n);
@@ -97,7 +98,7 @@ public final class StdioMcpClient extends McpClient {
         ObjectNode reply = JSON.createObjectNode();
         reply.put("jsonrpc", "2.0");
         reply.set("id", req.get("id"));
-        if ("ping".equals(req.path("method").asText())) {
+        if ("ping".equals(req.path("method").asString(""))) {
             reply.set("result", JSON.createObjectNode());
         } else {
             ObjectNode err = reply.putObject("error");
@@ -144,7 +145,7 @@ public final class StdioMcpClient extends McpClient {
                 stdin.write(JSON.writeValueAsString(msg));
                 stdin.write('\n');
                 stdin.flush();
-            } catch (IOException e) {
+            } catch (IOException | JacksonException e) {
                 throw new McpException("cannot write to the agent process: " + e.getMessage(), e);
             }
         }
@@ -153,7 +154,7 @@ public final class StdioMcpClient extends McpClient {
     @Override
     protected JsonNode send(ObjectNode request, Duration timeout) {
         start();
-        long id = request.path("id").asLong();
+        long id = request.path("id").asLong(0L);
         CompletableFuture<JsonNode> f = new CompletableFuture<>();
         pending.put(id, f);
         write(request);
@@ -161,7 +162,7 @@ public final class StdioMcpClient extends McpClient {
             return f.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             pending.remove(id);
-            throw new McpException(request.path("method").asText() + " timed out after " + timeout.toSeconds() + "s");
+            throw new McpException(request.path("method").asString("") + " timed out after " + timeout.toSeconds() + "s");
         } catch (ExecutionException e) {
             Throwable c = e.getCause();
             throw c instanceof McpException m ? m : new McpException(String.valueOf(c), c);

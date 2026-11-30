@@ -14,7 +14,7 @@ import com.ailabs.vmadmin.agent.AgentClient;
 import com.ailabs.vmadmin.agent.AgentException;
 import com.ailabs.vmadmin.fleet.FleetService;
 import com.ailabs.vmadmin.guard.CommandGuard;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Everything the control centre can do to a VM, used by both the UI and the MCP tools so the same
@@ -68,7 +68,7 @@ public class Operations {
         int t = timeoutSeconds == null ? 120 : Math.max(1, Math.min(timeoutSeconds, MAX_TIMEOUT_S));
         Audit.log(host, "RUN", (confirmedRisky ? "(risky, confirmed) " : "") + "cwd=" + (cwd == null || cwd.isBlank() ? "-" : cwd) + " cmd=" + command);
         JsonNode r = c.run(command, cwd, t);
-        Audit.log(host, "RUN", "exit=" + r.path("exit_code").asText("null") + " duration=" + r.path("duration_s").asText("-"));
+        Audit.log(host, "RUN", "exit=" + r.path("exit_code").asString("null") + " duration=" + r.path("duration_s").asString("-"));
         return r;
     }
 
@@ -163,7 +163,7 @@ public class Operations {
         JsonNode r = fleet.client(host).run("tail -n " + n + " '" + file.replace("'", "'\\''") + "'", "/", 30);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("file", file);
-        out.put("lines", r.path("output").asText("").lines().toList());
+        out.put("lines", r.path("output").asString("").lines().toList());
         return out;
     }
 }

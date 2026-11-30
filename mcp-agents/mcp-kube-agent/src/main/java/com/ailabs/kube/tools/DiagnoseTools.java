@@ -22,7 +22,7 @@ import com.ailabs.kube.http.HttpSupport;
 import com.ailabs.kube.k8s.Clusters;
 import com.ailabs.kube.k8s.KubeClient;
 import com.ailabs.kube.k8s.KubeObjects;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** Skill: find out why something is broken: logs, events and a cluster health sweep. */
 @Component
@@ -70,7 +70,7 @@ public class DiagnoseTools {
             pods.add(pod);
         } else if (!blank(labelSelector)) {
             k.get(nsPath + query("labelSelector", labelSelector)).path("items")
-                    .forEach(p -> pods.add(p.path("metadata").path("name").asText()));
+                    .forEach(p -> pods.add(p.path("metadata").path("name").asString("")));
             if (pods.isEmpty()) {
                 return "No pods match " + labelSelector + " in " + namespace;
             }
@@ -160,7 +160,7 @@ public class DiagnoseTools {
             for (JsonNode n : k.get("/api/v1/nodes").path("items")) {
                 Map<String, Object> row = KubeObjects.nodeRow(n);
                 if (!"Ready".equals(row.get("status")) || row.containsKey("problems")) {
-                    nodes.add(Map.of("node", n.path("metadata").path("name").asText(), "status", row.get("status"),
+                    nodes.add(Map.of("node", n.path("metadata").path("name").asString(""), "status", row.get("status"),
                             "problems", row.getOrDefault("problems", List.of())));
                 }
             }
@@ -188,7 +188,7 @@ public class DiagnoseTools {
                 }
             }
             for (JsonNode pvc : k.get(path("/api/v1", ns, "persistentvolumeclaims")).path("items")) {
-                if (!"Bound".equals(pvc.path("status").path("phase").asText())) {
+                if (!"Bound".equals(pvc.path("status").path("phase").asString(""))) {
                     pvcs.add(KubeObjects.row("PersistentVolumeClaim", pvc));
                 }
             }
@@ -245,22 +245,22 @@ public class DiagnoseTools {
 
     /** Null when the pod looks fine; otherwise what is wrong and what to do next. */
     static Map<String, Object> podIssue(JsonNode p) {
-        String phase = p.path("status").path("phase").asText();
+        String phase = p.path("status").path("phase").asString("");
         if (phase.equals("Succeeded")) {
             return null;
         }
         String status = KubeObjects.podStatus(p);
         int[] rr = KubeObjects.readyRestarts(p.path("status").path("containerStatuses"));
         boolean notReady = rr[0] < rr[1];
-        boolean young = Duration.between(parse(p.path("status").path("startTime").asText("")), Instant.now()).toSeconds() < 120;
+        boolean young = Duration.between(parse(p.path("status").path("startTime").asString("")), Instant.now()).toSeconds() < 120;
         boolean restarting = rr[2] >= 3;
         boolean bad = !phase.equals("Running") || (notReady && !young) || restarting || !status.equals("Running");
         if (!bad || status.equals("Completed")) {
             return null;
         }
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("namespace", p.path("metadata").path("namespace").asText());
-        m.put("pod", p.path("metadata").path("name").asText());
+        m.put("namespace", p.path("metadata").path("namespace").asString(""));
+        m.put("pod", p.path("metadata").path("name").asString(""));
         m.put("status", status);
         m.put("ready", rr[0] + "/" + rr[1]);
         m.put("restarts", rr[2]);
@@ -268,19 +268,19 @@ public class DiagnoseTools {
         for (JsonNode cs : p.path("status").path("containerStatuses")) {
             JsonNode w = cs.path("state").path("waiting");
             if (w.has("message")) {
-                details.add(cs.path("name").asText() + ": " + HttpSupport.truncate(w.path("message").asText(), 300));
+                details.add(cs.path("name").asString("") + ": " + HttpSupport.truncate(w.path("message").asString(""), 300));
             }
             JsonNode last = cs.path("lastState").path("terminated");
             if (!last.isMissingNode()) {
-                details.add(cs.path("name").asText() + " last exit: " + last.path("reason").asText() + " (code "
-                        + last.path("exitCode").asInt() + ") at " + last.path("finishedAt").asText());
-                if ("OOMKilled".equals(last.path("reason").asText())) {
+                details.add(cs.path("name").asString("") + " last exit: " + last.path("reason").asString("") + " (code "
+                        + last.path("exitCode").asInt(0) + ") at " + last.path("finishedAt").asString(""));
+                if ("OOMKilled".equals(last.path("reason").asString(""))) {
                     status = "OOMKilled";
                 }
             }
         }
         if (p.path("status").has("message")) {
-            details.add(HttpSupport.truncate(p.path("status").path("message").asText(), 300));
+            details.add(HttpSupport.truncate(p.path("status").path("message").asString(""), 300));
         }
         if (!details.isEmpty()) {
             m.put("details", details);
@@ -301,19 +301,19 @@ public class DiagnoseTools {
 
     static Map<String, Object> eventRow(JsonNode e) {
         Map<String, Object> m = new LinkedHashMap<>();
-        String time = e.path("lastTimestamp").asText("");
+        String time = e.path("lastTimestamp").asString("");
         if (time.isEmpty() || time.equals("null")) {
-            time = e.path("eventTime").asText("");
+            time = e.path("eventTime").asString("");
         }
         if (time.isEmpty() || time.equals("null")) {
-            time = e.path("metadata").path("creationTimestamp").asText("");
+            time = e.path("metadata").path("creationTimestamp").asString("");
         }
         m.put("time", time);
-        m.put("namespace", e.path("metadata").path("namespace").asText());
-        m.put("type", e.path("type").asText());
-        m.put("reason", e.path("reason").asText());
-        m.put("object", e.path("involvedObject").path("kind").asText() + "/" + e.path("involvedObject").path("name").asText());
-        m.put("message", HttpSupport.truncate(e.path("message").asText(), 500));
+        m.put("namespace", e.path("metadata").path("namespace").asString(""));
+        m.put("type", e.path("type").asString(""));
+        m.put("reason", e.path("reason").asString(""));
+        m.put("object", e.path("involvedObject").path("kind").asString("") + "/" + e.path("involvedObject").path("name").asString(""));
+        m.put("message", HttpSupport.truncate(e.path("message").asString(""), 500));
         m.put("count", e.path("count").asInt(1));
         return m;
     }

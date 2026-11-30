@@ -28,8 +28,8 @@ import com.ailabs.vmadmin.agent.AgentException;
 import com.ailabs.vmadmin.config.AdminProperties;
 import com.ailabs.vmadmin.secrets.SecretResolver;
 import com.ailabs.vmadmin.state.StateFile;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -214,17 +214,17 @@ public class FleetService {
             JsonNode health = c.health(timeout);
             long latency = (System.nanoTime() - t0) / 1_000_000;
             List<String> features = new ArrayList<>();
-            health.path("features").forEach(f -> features.add(f.asText()));
+            health.path("features").forEach(f -> features.add(f.asString("")));
             try {
                 JsonNode info = c.info(timeout);
-                s = new Status(name, "online", info.path("version").asText(health.path("version").asText(null)),
-                        features, info.path("uptime_s").asLong(), latency, Instant.now(), null,
-                        info.path("default_cwd").asText(null), info.path("base").asText(null), info.path("name").asText(null));
+                s = new Status(name, "online", info.path("version").asString(health.path("version").asString(null)),
+                        features, info.path("uptime_s").asLong(0L), latency, Instant.now(), null,
+                        info.path("default_cwd").asString(null), info.path("base").asString(null), info.path("name").asString(null));
             } catch (AgentException e) {
                 s = new Status(name, e.getMessage().contains("rejected the token") ? "unauthorized" : "error",
-                        health.path("version").asText(null), features, null, latency, Instant.now(), e.getMessage(), null, null, null);
+                        health.path("version").asString(null), features, null, latency, Instant.now(), e.getMessage(), null, null, null);
             } catch (IllegalStateException e) {  // token could not be resolved
-                s = new Status(name, "unauthorized", health.path("version").asText(null), features, null, latency,
+                s = new Status(name, "unauthorized", health.path("version").asString(null), features, null, latency,
                         Instant.now(), e.getMessage(), null, null, null);
             }
         } catch (AgentException e) {
@@ -247,7 +247,7 @@ public class FleetService {
     public Map<String, Object> sysInfo(String name) {
         JsonNode r = client(name).run(SYSINFO_SCRIPT, "/", 30);
         Map<String, Object> out = new LinkedHashMap<>();
-        for (String line : r.path("output").asText("").split("\n")) {
+        for (String line : r.path("output").asString("").split("\n")) {
             int i = line.indexOf('=');
             if (i > 0) {
                 out.put(line.substring(0, i), line.substring(i + 1).trim());
@@ -337,7 +337,7 @@ public class FleetService {
         Audit.log(name, "UPGRADE", before.version() + " -> " + b.version());
         JsonNode res = c.mcpTool("update_server", Map.of("code", b.serverPy(), "ui_html", b.uiHtml()), Duration.ofSeconds(60));
         if (res.hasNonNull("error")) {
-            throw new AgentException(502, name + " refused the update: " + res.get("error").asText());
+            throw new AgentException(502, name + " refused the update: " + res.get("error").asString(""));
         }
         Instant deadline = Instant.now().plusSeconds(60);
         Status after = before;

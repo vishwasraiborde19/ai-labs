@@ -1,6 +1,6 @@
 # mcp-orchestrator-agent
 
-A control room for a team of MCP agents (Java 21, Spring Boot 3.5). Every agent appears as a person on a
+A control room for a team of MCP agents (Java 25, Spring Boot 4.2). Every agent appears as a person on a
 tile: face, name, role, what it is doing now, and its tools. From the web UI you can:
 
 - **give one agent a task**: its LLM works the task with that agent's MCP tools and standing instructions;
@@ -33,7 +33,7 @@ flowchart LR
 
 ## Build and run
 
-Needs JDK 21 and Maven 3.9+.
+Needs JDK 25 and Maven 3.9+.
 
 ```bash
 mvn -q package                                   # runs the unit tests, produces target/mcp-orchestrator-agent.jar

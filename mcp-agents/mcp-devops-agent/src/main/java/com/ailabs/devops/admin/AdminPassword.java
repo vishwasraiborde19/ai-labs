@@ -1,5 +1,6 @@
 package com.ailabs.devops.admin;
 
+import tools.jackson.core.JacksonException;
 import java.io.Console;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,7 +17,7 @@ import javax.crypto.spec.PBEKeySpec;
 
 import com.ailabs.devops.config.DevopsProperties;
 import com.ailabs.devops.http.HttpSupport;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The admin UI password, stored as a salted PBKDF2-HMAC-SHA256 hash in {@code <home>/admin.json}
@@ -82,10 +83,10 @@ public final class AdminPassword {
         }
         try {
             JsonNode n = HttpSupport.JSON.readTree(Files.readString(file));
-            byte[] salt = Base64.getDecoder().decode(n.path("salt").asText());
-            byte[] expected = Base64.getDecoder().decode(n.path("hash").asText());
+            byte[] salt = Base64.getDecoder().decode(n.path("salt").asString(""));
+            byte[] expected = Base64.getDecoder().decode(n.path("hash").asString(""));
             return MessageDigest.isEqual(expected, hash(password, salt, n.path("iterations").asInt(ITERATIONS)));
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IOException | JacksonException | IllegalArgumentException e) {
             return false;
         }
     }

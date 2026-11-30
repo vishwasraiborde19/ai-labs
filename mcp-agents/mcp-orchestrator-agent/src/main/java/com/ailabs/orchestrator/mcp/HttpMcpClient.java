@@ -1,5 +1,6 @@
 package com.ailabs.orchestrator.mcp;
 
+import tools.jackson.core.JacksonException;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,8 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.function.Supplier;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * MCP over streamable HTTP: every message is a POST; the reply is either {@code application/json} or an SSE
@@ -65,12 +66,12 @@ public final class HttpMcpClient extends McpClient {
     }
 
     private JsonNode send(ObjectNode request, Duration timeout, boolean mayRetry) {
-        String method = request.path("method").asText();
+        String method = request.path("method").asString("");
         HttpResponse<InputStream> res;
         try {
             res = http.send(base(timeout).POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(request))).build(),
                     HttpResponse.BodyHandlers.ofInputStream());
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new McpException("cannot reach " + uri + ": " + describe(e), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -86,7 +87,7 @@ public final class HttpMcpClient extends McpClient {
             if (st == 401 || st == 403) throw new McpException("the agent rejected the token (HTTP " + st + ")");
             if (st >= 400) throw new McpException("HTTP " + st + " from " + uri + ": " + snippet(in));
             String ct = res.headers().firstValue("Content-Type").orElse("");
-            long id = request.path("id").asLong();
+            long id = request.path("id").asLong(0L);
             if (ct.startsWith("text/event-stream")) return readSse(in, id);
             JsonNode body = JSON.readTree(in);
             if (body != null && body.isArray()) {
@@ -94,7 +95,7 @@ public final class HttpMcpClient extends McpClient {
             }
             if (body == null || body.isMissingNode()) throw new McpException("empty response to " + method);
             return body;
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new McpException("bad response from " + uri + ": " + describe(e), e);
         }
     }
@@ -131,7 +132,7 @@ public final class HttpMcpClient extends McpClient {
             if (r.statusCode() >= 400 && r.statusCode() != 405) {
                 throw new McpException("notification rejected with HTTP " + r.statusCode());
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new McpException("cannot reach " + uri + ": " + describe(e), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

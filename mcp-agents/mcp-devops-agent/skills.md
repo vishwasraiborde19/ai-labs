@@ -4,7 +4,7 @@ The DevOps agent owns CI/CD. It reaches Jenkins, Docker Hub and Kubernetes throu
 named resources. It gets every credential at runtime from the access server and never shows one
 to the model.
 
-Every skill below maps to MCP tools in `mcp-devops-agent` (Java 21, Spring AI MCP server).
+Every skill below maps to MCP tools in `mcp-devops-agent` (Java 25, Spring AI MCP server).
 
 | # | Skill | Requirement | Tools |
 |---|---|---|---|

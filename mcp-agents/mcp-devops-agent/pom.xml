@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.16</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -18,8 +18,8 @@
     <description>MCP server that drives CI/CD: Jenkins pipelines, Docker Hub, Kubernetes deploys and health checks</description>
 
     <properties>
-        <java.version>21</java.version>
-        <spring-ai.version>1.1.8</spring-ai.version>
+        <java.version>25</java.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
     </properties>
 
     <dependencyManagement>
@@ -45,6 +45,8 @@
             <artifactId>snakeyaml</artifactId>
         </dependency>
         <!-- systems.yml, read and written by the admin UI -->
+        <!-- YAML files stay on Jackson 2: Jackson 3 reads yes/on/~/0644 as plain text, which would change what
+             hand-edited config files and Kubernetes manifests mean. JSON uses Jackson 3. -->
         <dependency>
             <groupId>com.fasterxml.jackson.dataformat</groupId>
             <artifactId>jackson-dataformat-yaml</artifactId>

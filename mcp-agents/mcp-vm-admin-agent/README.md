@@ -46,7 +46,7 @@ The confirmation is a speed bump against slips, not a sandbox. Every worker toke
 
 ## Build and run
 
-Java 21. The build copies the worker agent in from `../mcp-vm-worker-agent`.
+Java 25. The build copies the worker agent in from `../mcp-vm-worker-agent`.
 
 ```bash
 mvn package
@@ -78,7 +78,7 @@ it crashes. Run this on the admin host as your normal user (it uses sudo for sys
 | `--dir` | `~/mcp-vm-admin-agent` | the jar (previous one kept as `.jar.prev`), `uninstall.sh` |
 | `--home` | `~/.vm-admin` | all data (see below) |
 | `--jar`, `--build` | `./target/mcp-vm-admin-agent.jar` | which jar to install |
-| `--java`, `--java-opts` | `java` on `PATH` | Java 21+; installs `openjdk-21-jre-headless` (apt) or `java-21-openjdk-headless` (dnf) if missing |
+| `--java`, `--java-opts` | `java` on `PATH` | Java 25+; installs `openjdk-25-jre-headless` (apt) or `java-25-openjdk-headless` (dnf) if missing |
 | `--no-mcp-token` | | don't generate `~/.vm-admin/mcp.token` |
 | `--import-from DIR` | | copy `fleet.yml`, `tokens.yml`, `schedules.yml`, `mcp.token`, `metrics/`, `state/` (and `config.yml`) into `--home`; skipped if `--home` already has a `fleet.yml` |
 

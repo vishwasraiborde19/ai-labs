@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import com.ailabs.devops.config.DevopsProperties;
 import com.ailabs.devops.http.HttpSupport;
 import com.ailabs.devops.http.HttpSupport.Resp;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * {@code access:<key>} fetches a secret from the access server.
@@ -82,7 +82,7 @@ public class AccessServerSecretProvider implements SecretProvider {
         if (node.isMissingNode() || node.isNull()) {
             throw new IllegalStateException("Access server response for '" + key + "' has no field '" + cfg.valueField() + "'");
         }
-        return node.isTextual() ? node.asText() : node.toString();
+        return node.isString() ? node.asString("") : node.toString();
     }
 
     /** Keys are hierarchical (jenkins/main/api-token); keep the slashes, encode each segment. */

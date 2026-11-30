@@ -1,5 +1,6 @@
 package com.ailabs.vmadmin.alerts;
 
+import tools.jackson.core.JacksonException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,8 +28,9 @@ import com.ailabs.vmadmin.fleet.FleetStore;
 import com.ailabs.vmadmin.metrics.MetricsService;
 import com.ailabs.vmadmin.secrets.SecretResolver;
 import com.ailabs.vmadmin.state.StateFile;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Raises an alert when a host stays offline, its disk or memory passes a threshold, load per CPU is
@@ -39,7 +41,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class AlertService {
 
     private static final Logger log = LoggerFactory.getLogger(AlertService.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
     private static final int HISTORY = 300;
 
     public record Alert(String host, String kind, String message, Instant since, Instant resolvedAt) {}
@@ -270,7 +272,7 @@ public class AlertService {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
             return http.send(r, HttpResponse.BodyHandlers.discarding()).statusCode();
-        } catch (java.io.IOException e) {
+        } catch (java.io.IOException | JacksonException e) {
             throw new IllegalStateException("webhook unreachable: " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

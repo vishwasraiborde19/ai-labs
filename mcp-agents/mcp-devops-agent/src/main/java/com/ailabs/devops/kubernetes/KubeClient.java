@@ -18,9 +18,9 @@ import java.util.stream.Collectors;
 import com.ailabs.devops.config.DevopsProperties.KubeCluster;
 import com.ailabs.devops.http.HttpSupport;
 import com.ailabs.devops.http.HttpSupport.Resp;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Kubernetes API over HTTPS with a bearer (service account) token. Covers what a deploy needs:
@@ -87,7 +87,7 @@ public class KubeClient {
     public Map<String, Object> setImage(String ns, String name, String container, String image) {
         JsonNode d = deploymentRaw(ns, name);
         List<String> names = new ArrayList<>();
-        d.path("spec").path("template").path("spec").path("containers").forEach(c -> names.add(c.path("name").asText()));
+        d.path("spec").path("template").path("spec").path("containers").forEach(c -> names.add(c.path("name").asString("")));
         String target = container == null || container.isBlank() ? (names.size() == 1 ? names.get(0) : null) : container;
         if (target == null || !names.contains(target)) {
             throw new IllegalArgumentException("Deployment " + name + " has containers " + names
@@ -98,7 +98,7 @@ public class KubeClient {
                 .addObject().put("name", target).put("image", image);
         patch(deployPath(ns, name), "application/strategic-merge-patch+json", patch.toString());
         return Map.of("deployment", name, "container", target, "image", image, "previousRevision",
-                d.path("metadata").path("annotations").path(REVISION).asText("?"));
+                d.path("metadata").path("annotations").path(REVISION).asString("?"));
     }
 
     public void restart(String ns, String name) {
@@ -119,14 +119,14 @@ public class KubeClient {
      */
     public Map<String, Object> rollback(String ns, String name, int toRevision) {
         JsonNode d = deploymentRaw(ns, name);
-        String uid = d.path("metadata").path("uid").asText();
+        String uid = d.path("metadata").path("uid").asString("");
         int current = d.path("metadata").path("annotations").path(REVISION).asInt(0);
 
         List<JsonNode> owned = new ArrayList<>();
         for (JsonNode rs : getJson("/apis/apps/v1/namespaces/" + seg(ns) + "/replicasets?labelSelector="
                 + HttpSupport.enc(selector(d))).path("items")) {
             for (JsonNode o : rs.path("metadata").path("ownerReferences")) {
-                if (uid.equals(o.path("uid").asText())) {
+                if (uid.equals(o.path("uid").asString(""))) {
                     owned.add(rs);
                 }
             }
@@ -139,7 +139,7 @@ public class KubeClient {
                         + " found for " + name + ". Available: "
                         + owned.stream().map(rs -> String.valueOf(revision(rs))).collect(Collectors.joining(", "))));
 
-        ObjectNode template = target.path("spec").path("template").deepCopy();
+        ObjectNode template = (ObjectNode) target.path("spec").path("template").deepCopy();
         JsonNode labels = template.path("metadata").path("labels");
         if (labels instanceof ObjectNode l) {
             l.remove("pod-template-hash");
@@ -158,21 +158,21 @@ public class KubeClient {
         List<Map<String, Object>> out = new ArrayList<>();
         for (JsonNode p : getJson("/api/v1/namespaces/" + seg(ns) + "/pods" + q).path("items")) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("name", p.path("metadata").path("name").asText());
-            m.put("phase", p.path("status").path("phase").asText());
+            m.put("name", p.path("metadata").path("name").asString(""));
+            m.put("phase", p.path("status").path("phase").asString(""));
             int ready = 0;
             int total = 0;
             int restarts = 0;
             List<String> waiting = new ArrayList<>();
             for (JsonNode cs : p.path("status").path("containerStatuses")) {
                 total++;
-                if (cs.path("ready").asBoolean()) {
+                if (cs.path("ready").asBoolean(false)) {
                     ready++;
                 }
-                restarts += cs.path("restartCount").asInt();
+                restarts += cs.path("restartCount").asInt(0);
                 JsonNode w = cs.path("state").path("waiting");
                 if (!w.isMissingNode()) {
-                    waiting.add(cs.path("name").asText() + ": " + w.path("reason").asText());
+                    waiting.add(cs.path("name").asString("") + ": " + w.path("reason").asString(""));
                 }
             }
             m.put("ready", ready + "/" + total);
@@ -180,9 +180,9 @@ public class KubeClient {
             if (!waiting.isEmpty()) {
                 m.put("waiting", waiting);
             }
-            m.put("node", p.path("spec").path("nodeName").asText());
+            m.put("node", p.path("spec").path("nodeName").asString(""));
             m.put("images", images(p.path("spec")));
-            m.put("started", p.path("status").path("startTime").asText());
+            m.put("started", p.path("status").path("startTime").asString(""));
             out.add(m);
         }
         return out;
@@ -213,11 +213,11 @@ public class KubeClient {
         List<Map<String, Object>> out = new ArrayList<>();
         for (JsonNode e : getJson("/api/v1/namespaces/" + seg(ns) + "/events" + q).path("items")) {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("time", e.path("lastTimestamp").asText(e.path("eventTime").asText()));
-            m.put("type", e.path("type").asText());
-            m.put("reason", e.path("reason").asText());
-            m.put("object", e.path("involvedObject").path("kind").asText() + "/" + e.path("involvedObject").path("name").asText());
-            m.put("message", e.path("message").asText());
+            m.put("time", e.path("lastTimestamp").asString(e.path("eventTime").asString("")));
+            m.put("type", e.path("type").asString(""));
+            m.put("reason", e.path("reason").asString(""));
+            m.put("object", e.path("involvedObject").path("kind").asString("") + "/" + e.path("involvedObject").path("name").asString(""));
+            m.put("message", e.path("message").asString(""));
             m.put("count", e.path("count").asInt(1));
             out.add(m);
         }
@@ -240,7 +240,7 @@ public class KubeClient {
 
         String rollout = "progressing";
         for (JsonNode c : st.path("conditions")) {
-            if ("Progressing".equals(c.path("type").asText()) && "ProgressDeadlineExceeded".equals(c.path("reason").asText())) {
+            if ("Progressing".equals(c.path("type").asString("")) && "ProgressDeadlineExceeded".equals(c.path("reason").asString(""))) {
                 rollout = "failed";
             }
         }
@@ -250,17 +250,17 @@ public class KubeClient {
         }
 
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", meta.path("name").asText());
-        m.put("namespace", meta.path("namespace").asText());
-        m.put("revision", meta.path("annotations").path(REVISION).asText("?"));
+        m.put("name", meta.path("name").asString(""));
+        m.put("namespace", meta.path("namespace").asString(""));
+        m.put("revision", meta.path("annotations").path(REVISION).asString("?"));
         m.put("rollout", rollout);
         m.put("replicas", Map.of("desired", desired, "updated", updated, "ready", ready,
                 "available", available, "unavailable", unavailable));
         m.put("images", images(spec.path("template").path("spec")));
         List<String> conditions = new ArrayList<>();
         for (JsonNode c : st.path("conditions")) {
-            conditions.add(c.path("type").asText() + "=" + c.path("status").asText()
-                    + (c.hasNonNull("message") ? " (" + c.path("message").asText() + ")" : ""));
+            conditions.add(c.path("type").asString("") + "=" + c.path("status").asString("")
+                    + (c.hasNonNull("message") ? " (" + c.path("message").asString("") + ")" : ""));
         }
         m.put("conditions", conditions);
         return m;
@@ -268,14 +268,14 @@ public class KubeClient {
 
     static Map<String, String> images(JsonNode podSpec) {
         Map<String, String> m = new LinkedHashMap<>();
-        podSpec.path("containers").forEach(c -> m.put(c.path("name").asText(), c.path("image").asText()));
+        podSpec.path("containers").forEach(c -> m.put(c.path("name").asString(""), c.path("image").asString("")));
         return m;
     }
 
     static String selector(JsonNode deployment) {
         List<String> parts = new ArrayList<>();
         deployment.path("spec").path("selector").path("matchLabels").properties()
-                .forEach(e -> parts.add(e.getKey() + "=" + e.getValue().asText()));
+                .forEach(e -> parts.add(e.getKey() + "=" + e.getValue().asString("")));
         if (parts.isEmpty()) {
             throw new IllegalStateException("Deployment has no matchLabels selector");
         }

@@ -1,5 +1,6 @@
 package com.ailabs.vmadmin.secrets;
 
+import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -15,8 +16,9 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import com.ailabs.vmadmin.config.AdminProperties;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Turns a token reference into the token.
@@ -35,7 +37,7 @@ public class SecretResolver {
 
     public static final List<String> SCHEMES = List.of("store", "env", "path", "vault");
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
     private final TokenStore store;
     private final AdminProperties.Vault vault;
@@ -130,8 +132,8 @@ public class SecretResolver {
             if (v.isMissingNode() || v.isNull()) {
                 throw new IllegalStateException("Vault secret " + path + " has no field '" + field + "'");
             }
-            return v.asText();
-        } catch (IOException e) {
+            return v.asString("");
+        } catch (IOException | JacksonException e) {
             throw new IllegalStateException("Vault unreachable (" + purpose + "): " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

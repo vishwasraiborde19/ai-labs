@@ -20,8 +20,8 @@ import com.ailabs.kube.k8s.ApiResource;
 import com.ailabs.kube.k8s.Clusters;
 import com.ailabs.kube.k8s.KubeClient;
 import com.ailabs.kube.k8s.KubeException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Skill: know which clusters the agent manages, who it is there and what it may do. */
 @Component
@@ -61,16 +61,16 @@ public class ClusterTools {
         out.put("cluster", k.name());
         out.put("apiServer", k.config().apiServer());
         JsonNode v = k.get("/version");
-        out.put("version", v.path("gitVersion").asText());
-        out.put("platform", v.path("platform").asText());
+        out.put("version", v.path("gitVersion").asString(""));
+        out.put("platform", v.path("platform").asString(""));
         String body = "{\"kind\":\"SelfSubjectReview\",\"apiVersion\":\"authentication.k8s.io/%s\"}";
         for (String ver : List.of("v1", "v1beta1", "v1alpha1")) {
             try {
                 JsonNode r = k.post("/apis/authentication.k8s.io/" + ver + "/selfsubjectreviews", body.formatted(ver));
                 JsonNode u = r.path("status").path("userInfo");
-                out.put("user", u.path("username").asText());
+                out.put("user", u.path("username").asString(""));
                 List<String> groups = new ArrayList<>();
-                u.path("groups").forEach(g -> groups.add(g.asText()));
+                u.path("groups").forEach(g -> groups.add(g.asString("")));
                 out.put("groups", groups);
                 break;
             } catch (KubeException e) {
@@ -121,8 +121,8 @@ public class ClusterTools {
         JsonNode st = k.post("/apis/authorization.k8s.io/v1/selfsubjectaccessreviews", body.toString()).path("status");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("rbacAllowed", st.path("allowed").asBoolean(false));
-        if (!st.path("reason").asText("").isEmpty()) {
-            out.put("reason", st.path("reason").asText());
+        if (!st.path("reason").asString("").isEmpty()) {
+            out.put("reason", st.path("reason").asString(""));
         }
         if (r != null) {
             String policy = "allowed";

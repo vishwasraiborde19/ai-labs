@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 
 import com.ailabs.vmadmin.fleet.FleetService;
 import com.ailabs.vmadmin.fleet.Host;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The hypervisor view: cluster and quorum, nodes, and every VM and container with its usage, IP
@@ -83,13 +83,13 @@ public class ProxmoxService {
         Map<String, Object> cluster = new LinkedHashMap<>();
         Map<String, JsonNode> nodeStatus = new HashMap<>();
         for (JsonNode s : status) {
-            if ("cluster".equals(s.path("type").asText())) {
-                cluster.put("name", s.path("name").asText());
-                cluster.put("quorate", s.path("quorate").asInt() == 1);
-                cluster.put("nodes", s.path("nodes").asInt());
-                cluster.put("version", s.path("version").asInt());
-            } else if ("node".equals(s.path("type").asText())) {
-                nodeStatus.put(s.path("name").asText(), s);
+            if ("cluster".equals(s.path("type").asString(""))) {
+                cluster.put("name", s.path("name").asString(""));
+                cluster.put("quorate", s.path("quorate").asInt(0) == 1);
+                cluster.put("nodes", s.path("nodes").asInt(0));
+                cluster.put("version", s.path("version").asInt(0));
+            } else if ("node".equals(s.path("type").asString(""))) {
+                nodeStatus.put(s.path("name").asString(""), s);
             }
         }
         if (cluster.isEmpty()) {          // a single node that is not in a cluster
@@ -101,14 +101,14 @@ public class ProxmoxService {
         List<Map<String, Object>> nodes = new ArrayList<>();
         List<JsonNode> guestNodes = new ArrayList<>();
         for (JsonNode r : resources) {
-            String type = r.path("type").asText();
+            String type = r.path("type").asString("");
             if ("node".equals(type)) {
-                JsonNode ns = nodeStatus.get(r.path("node").asText());
+                JsonNode ns = nodeStatus.get(r.path("node").asString(""));
                 Map<String, Object> n = usage(r);
-                n.put("name", r.path("node").asText());
-                n.put("status", r.path("status").asText("unknown"));
-                n.put("ip", ns != null ? ns.path("ip").asText(null) : null);
-                n.put("local", ns != null && ns.path("local").asInt() == 1);
+                n.put("name", r.path("node").asString(""));
+                n.put("status", r.path("status").asString("unknown"));
+                n.put("ip", ns != null ? ns.path("ip").asString(null) : null);
+                n.put("local", ns != null && ns.path("local").asInt(0) == 1);
                 nodes.add(n);
             } else if ("qemu".equals(type) || "lxc".equals(type)) {
                 guestNodes.add(r);
@@ -132,18 +132,18 @@ public class ProxmoxService {
         List<Map<String, Object>> guests = new ArrayList<>();
         int running = 0;
         for (JsonNode r : guestNodes) {
-            int vmid = r.path("vmid").asInt();
+            int vmid = r.path("vmid").asInt(0);
             Map<String, Object> g = new LinkedHashMap<>();
             g.put("vmid", vmid);
-            g.put("name", r.path("name").asText(null));
-            g.put("type", r.path("type").asText());
-            g.put("node", r.path("node").asText());
-            g.put("status", r.path("status").asText("unknown"));
-            g.put("template", r.path("template").asInt() == 1);
+            g.put("name", r.path("name").asString(null));
+            g.put("type", r.path("type").asString(""));
+            g.put("node", r.path("node").asString(""));
+            g.put("status", r.path("status").asString("unknown"));
+            g.put("template", r.path("template").asInt(0) == 1);
             g.putAll(usage(r));
-            g.put("tags", splitTags(r.path("tags").asText("")));
-            g.put("lock", r.path("lock").asText(null));
-            g.put("hastate", r.path("hastate").asText(null));
+            g.put("tags", splitTags(r.path("tags").asString("")));
+            g.put("lock", r.path("lock").asString(null));
+            g.put("hastate", r.path("hastate").asString(null));
             Ips ip = ips.get(vmid);
             g.put("ips", ip != null ? ip.ips() : List.of());
             g.put("ipSource", ip != null ? ip.source() : null);
@@ -187,13 +187,13 @@ public class ProxmoxService {
 
     private static Map<String, Object> usage(JsonNode r) {
         Map<String, Object> u = new LinkedHashMap<>();
-        u.put("cpu", r.path("cpu").asDouble());          // fraction of maxcpu, 0..1
-        u.put("maxcpu", r.path("maxcpu").asInt());
-        u.put("mem", r.path("mem").asLong());
-        u.put("maxmem", r.path("maxmem").asLong());
-        u.put("disk", r.path("disk").asLong());
-        u.put("maxdisk", r.path("maxdisk").asLong());
-        u.put("uptime", r.path("uptime").asLong());
+        u.put("cpu", r.path("cpu").asDouble(0.0));          // fraction of maxcpu, 0..1
+        u.put("maxcpu", r.path("maxcpu").asInt(0));
+        u.put("mem", r.path("mem").asLong(0L));
+        u.put("maxmem", r.path("maxmem").asLong(0L));
+        u.put("disk", r.path("disk").asLong(0L));
+        u.put("maxdisk", r.path("maxdisk").asLong(0L));
+        u.put("uptime", r.path("uptime").asLong(0L));
         return u;
     }
 
@@ -214,15 +214,15 @@ public class ProxmoxService {
         List<Callable<Void>> work = new ArrayList<>();
         Set<Integer> seen = new java.util.HashSet<>();
         for (JsonNode g : guests) {
-            int vmid = g.path("vmid").asInt();
+            int vmid = g.path("vmid").asInt(0);
             seen.add(vmid);
-            if (g.path("template").asInt() == 1) {
+            if (g.path("template").asInt(0) == 1) {
                 continue;
             }
             Ips c = ipCache.get(vmid);
             // a guest that just started gets a fresh lookup once it has been up for a while
             boolean stale = c == null || now - c.at() > ttl
-                    || ("running".equals(g.path("status").asText()) && c.ips().isEmpty() && now - c.at() > 20_000);
+                    || ("running".equals(g.path("status").asString("")) && c.ips().isEmpty() && now - c.at() > 20_000);
             if (!stale) {
                 out.put(vmid, c);
                 continue;
@@ -246,20 +246,20 @@ public class ProxmoxService {
             }
         }
         for (JsonNode g : guests) {
-            Ips c = ipCache.get(g.path("vmid").asInt());
+            Ips c = ipCache.get(g.path("vmid").asInt(0));
             if (c != null) {
-                out.put(g.path("vmid").asInt(), c);
+                out.put(g.path("vmid").asInt(0), c);
             }
         }
         return out;
     }
 
     private Ips lookup(JsonNode g) {
-        String node = g.path("node").asText();
-        int vmid = g.path("vmid").asInt();
-        boolean running = "running".equals(g.path("status").asText());
+        String node = g.path("node").asString("");
+        int vmid = g.path("vmid").asInt(0);
+        boolean running = "running".equals(g.path("status").asString(""));
         long now = System.currentTimeMillis();
-        if ("qemu".equals(g.path("type").asText())) {
+        if ("qemu".equals(g.path("type").asString(""))) {
             if (running) {
                 try {
                     List<String> a = agentIps(pve.get("/nodes/" + node + "/qemu/" + vmid + "/agent/network-get-interfaces"));
@@ -297,12 +297,12 @@ public class ProxmoxService {
     static List<String> agentIps(JsonNode data) {
         List<String> out = new ArrayList<>();
         for (JsonNode iface : data.path("result")) {
-            if (skipIface(iface.path("name").asText())) {
+            if (skipIface(iface.path("name").asString(""))) {
                 continue;
             }
             for (JsonNode a : iface.path("ip-addresses")) {
-                String ip = a.path("ip-address").asText();
-                if ("ipv4".equals(a.path("ip-address-type").asText()) && usable(ip) && !out.contains(ip)) {
+                String ip = a.path("ip-address").asString("");
+                if ("ipv4".equals(a.path("ip-address-type").asString("")) && usable(ip) && !out.contains(ip)) {
                     out.add(ip);
                 }
             }
@@ -314,10 +314,10 @@ public class ProxmoxService {
     static List<String> lxcIps(JsonNode data) {
         List<String> out = new ArrayList<>();
         for (JsonNode iface : data) {
-            if (skipIface(iface.path("name").asText())) {
+            if (skipIface(iface.path("name").asString(""))) {
                 continue;
             }
-            String inet = iface.path("inet").asText("");
+            String inet = iface.path("inet").asString("");
             String ip = inet.contains("/") ? inet.substring(0, inet.indexOf('/')) : inet;
             if (usable(ip) && !out.contains(ip)) {
                 out.add(ip);
@@ -330,7 +330,7 @@ public class ProxmoxService {
     static List<String> configIps(JsonNode config, String prefix) {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < 32; i++) {
-            String v = config.path(prefix + i).asText("");
+            String v = config.path(prefix + i).asString("");
             Matcher m = IP_SETTING.matcher(v);
             if (m.find() && usable(m.group(1)) && !out.contains(m.group(1))) {
                 out.add(m.group(1));

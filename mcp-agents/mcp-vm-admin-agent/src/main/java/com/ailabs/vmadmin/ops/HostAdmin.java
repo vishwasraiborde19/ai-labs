@@ -25,7 +25,7 @@ import com.ailabs.vmadmin.fleet.FleetService;
 import com.ailabs.vmadmin.fleet.Host;
 import com.ailabs.vmadmin.secrets.TokenStore;
 import com.ailabs.vmadmin.sync.Diff;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Per-host features built on the agent's command API: systemd services, packages, log tails, token
@@ -74,7 +74,7 @@ public class HostAdmin {
             + "echo '@@FILES@@'; systemctl list-unit-files --type=service --no-legend --no-pager 2>&1";
 
     public List<Map<String, String>> services(String host) {
-        String out = fleet.client(host).run(SERVICES_CMD, "/", 30).path("output").asText("");
+        String out = fleet.client(host).run(SERVICES_CMD, "/", 30).path("output").asString("");
         return parseServices(out);
     }
 
@@ -119,7 +119,7 @@ public class HostAdmin {
     public Map<String, Object> serviceStatus(String host, String unit) {
         need(unit, UNIT, "unit");
         JsonNode r = fleet.client(host).run("systemctl status " + sq(unit) + " --no-pager -l -n 40 2>&1", "/", 30);
-        return Map.of("unit", unit, "output", r.path("output").asText(""), "exit_code", r.path("exit_code").asInt(-1));
+        return Map.of("unit", unit, "output", r.path("output").asString(""), "exit_code", r.path("exit_code").asInt(-1));
     }
 
     public Map<String, Object> serviceAction(String host, String unit, String action, boolean confirm) {
@@ -129,12 +129,12 @@ public class HostAdmin {
         }
         JsonNode r = ops.run(host, "sudo -n systemctl " + action + " " + sq(unit) + " 2>&1", "/", 120, confirm);
         String state = fleet.client(host).run("systemctl is-active " + sq(unit) + "; systemctl is-enabled " + sq(unit) + " 2>/dev/null", "/", 20)
-                .path("output").asText("").trim().replace('\n', ' ');
+                .path("output").asString("").trim().replace('\n', ' ');
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("unit", unit);
         out.put("action", action);
         out.put("exit_code", r.path("exit_code").asInt(-1));
-        out.put("output", sudoHint(r.path("output").asText("")));
+        out.put("output", sudoHint(r.path("output").asString("")));
         out.put("state", state);
         return out;
     }
@@ -147,7 +147,7 @@ public class HostAdmin {
     static final Pattern APT_LINE = Pattern.compile("^([^/\\s]+)/(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+\\[upgradable from: ([^\\]]+)\\]");
 
     public Map<String, Object> upgradable(String host) {
-        String out = fleet.client(host).run(UPGRADABLE_CMD, "/", 120).path("output").asText("");
+        String out = fleet.client(host).run(UPGRADABLE_CMD, "/", 120).path("output").asString("");
         return parseUpgradable(out);
     }
 
@@ -183,7 +183,7 @@ public class HostAdmin {
         String q = sq(query);
         String cmd = "if command -v dpkg-query >/dev/null; then dpkg-query -W -f='${binary:Package}\\t${Version}\\t${db:Status-Abbrev}\\n' 2>/dev/null; "
                 + "elif command -v rpm >/dev/null; then rpm -qa --qf '%{NAME}\\t%{VERSION}-%{RELEASE}\\tii\\n'; fi | grep -i -F -- " + q + " | head -200";
-        String out = fleet.client(host).run(cmd, "/", 60).path("output").asText("");
+        String out = fleet.client(host).run(cmd, "/", 60).path("output").asString("");
         List<Map<String, String>> rows = new ArrayList<>();
         for (String line : out.split("\n")) {
             String[] c = line.split("\t");
@@ -238,7 +238,7 @@ public class HostAdmin {
         } else {
             cmd.append(" -n ").append(Math.max(10, Math.min(lines, 2000)));
         }
-        String out = fleet.client(host).run(cmd + " 2>&1", "/", 30).path("output").asText("");
+        String out = fleet.client(host).run(cmd + " 2>&1", "/", 30).path("output").asString("");
         List<String> rows = new ArrayList<>();
         String next = cursor;
         for (String line : out.split("\n")) {
@@ -261,7 +261,7 @@ public class HostAdmin {
                 + "n=$(( s - o > " + TAIL_CHUNK + " ? " + TAIL_CHUNK + " : s - o )); echo \"@@$o@@$n@@$s@@\"; "
                 + "[ \"$n\" -gt 0 ] && tail -c +$((o+1)) -- \"$f\" | head -c \"$n\"; true";
         JsonNode r = fleet.client(host).run(cmd, "/", 30);
-        String out = r.path("output").asText("");
+        String out = r.path("output").asString("");
         Matcher m = Pattern.compile("^@@(\\d+)@@(\\d+)@@(\\d+)@@\n?").matcher(out);
         if (r.path("exit_code").asInt(1) != 0 || !m.find()) {
             throw new AgentException(404, out.isBlank() ? "cannot read " + path : out.trim());
@@ -298,7 +298,7 @@ public class HostAdmin {
         String base = sq(st.base());
         String name = "vm-admin-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"));
         JsonNode created = c.run("cd " + base + " && ./venv/bin/python server.py token create " + sq(name) + " --scopes rest,mcp --quiet", "/", 60);
-        String fresh = created.path("output").asText("").trim();
+        String fresh = created.path("output").asString("").trim();
         fresh = fresh.contains("\n") ? fresh.substring(fresh.lastIndexOf('\n') + 1).trim() : fresh;
         if (created.path("exit_code").asInt(1) != 0 || !fresh.startsWith("mva_")) {
             throw new AgentException(502, "Could not create a token on " + host + " (is the agent installed with its venv in "
@@ -313,7 +313,7 @@ public class HostAdmin {
                 + "print(next(r[\"id\"] for r in d[\"tokens\"] if r[\"hash\"]==sys.argv[1]))' " + sha256(old) + ") && ./venv/bin/python server.py token revoke \"$id\"";
         JsonNode rv = fleet.client(host).run(revoke, "/", 60);
         boolean revoked = rv.path("exit_code").asInt(1) == 0;
-        Audit.log(host, "TOKEN_ROTATE", revoked ? "old token revoked" : "old token NOT revoked: " + rv.path("output").asText(""));
+        Audit.log(host, "TOKEN_ROTATE", revoked ? "old token revoked" : "old token NOT revoked: " + rv.path("output").asString(""));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("newTokenName", name);
         out.put("oldRevoked", revoked);
@@ -342,12 +342,12 @@ public class HostAdmin {
             String current = null;
             try {
                 JsonNode f = fleet.client(h).read(path, 2_000_000);
-                if (f.path("binary").asBoolean() || f.path("truncated").asBoolean()) {
+                if (f.path("binary").asBoolean(false) || f.path("truncated").asBoolean(false)) {
                     r.put("status", "error");
                     r.put("error", "existing file is binary or larger than 2 MB");
                     return r;
                 }
-                current = f.path("content").asText("");
+                current = f.path("content").asString("");
             } catch (AgentException e) {
                 if (e.status() != 404) {
                     throw e;
@@ -377,7 +377,7 @@ public class HostAdmin {
     public JsonNode ptyOpen(String host, String cwd, int cols, int rows) {
         AgentClient c = fleet.writable(host);
         JsonNode r = c.ptyOpen(cwd, cols, rows);
-        Audit.log(host, "TERMINAL_OPEN", "id=" + r.path("id").asText() + " cwd=" + (cwd == null ? "-" : cwd));
+        Audit.log(host, "TERMINAL_OPEN", "id=" + r.path("id").asString("") + " cwd=" + (cwd == null ? "-" : cwd));
         return r;
     }
 

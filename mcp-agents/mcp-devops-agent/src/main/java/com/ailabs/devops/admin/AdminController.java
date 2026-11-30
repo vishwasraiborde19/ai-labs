@@ -33,8 +33,9 @@ import com.ailabs.devops.config.DevopsProperties.KubeCluster;
 import com.ailabs.devops.config.Systems;
 import com.ailabs.devops.core.ConnectionTester;
 import com.ailabs.devops.core.GuardedToolCallback;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
@@ -258,8 +259,8 @@ public class AdminController {
         }
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> badRequest(IllegalArgumentException e) {
+    @ExceptionHandler({IllegalArgumentException.class, JacksonException.class})   // JacksonException: a system that does not fit its kind
+    public ResponseEntity<Map<String, Object>> badRequest(RuntimeException e) {
         return ResponseEntity.badRequest().body(Map.of("error", redactor.redact(GuardedToolCallback.firstMessage(e))));
     }
 }

@@ -1,5 +1,6 @@
 package com.ailabs.orchestrator.run;
 
+import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,10 +27,11 @@ import org.springframework.stereotype.Service;
 
 import com.ailabs.orchestrator.config.OrchestratorProperties;
 import com.ailabs.orchestrator.store.Audit;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
 
 import jakarta.annotation.PreDestroy;
 
@@ -38,9 +40,10 @@ import jakarta.annotation.PreDestroy;
 public class RunService {
 
     private static final Logger log = LoggerFactory.getLogger(RunService.class);
-    private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     private final OrchestratorProperties props;
     private final Path dir;
@@ -184,7 +187,7 @@ public class RunService {
                 JSON.writeValue(tmp.toFile(), run);
             }
             Files.move(tmp, dir.resolve(run.id + ".json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.warn("cannot save run {}: {}", run.id, e.getMessage());
         }
     }
@@ -203,7 +206,7 @@ public class RunService {
                         r.error = "the orchestrator restarted while this run was in progress";
                     }
                     runs.put(r.id, r);
-                } catch (IOException e) {
+                } catch (JacksonException e) {
                     log.warn("skipping {}: {}", p, e.getMessage());
                 }
             }

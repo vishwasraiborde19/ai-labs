@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import com.ailabs.devops.config.DevopsProperties;
 import com.ailabs.devops.http.HttpSupport;
 import com.ailabs.devops.http.HttpSupport.Resp;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * {@code vault:<path>#<field>} reads a HashiCorp Vault KV v2 secret
@@ -63,6 +63,6 @@ public class VaultSecretProvider implements SecretProvider {
         if (v.isMissingNode() || v.isNull()) {
             throw new IllegalStateException("Vault secret " + path + " has no field '" + field + "'");
         }
-        return v.asText();
+        return v.asString("");
     }
 }

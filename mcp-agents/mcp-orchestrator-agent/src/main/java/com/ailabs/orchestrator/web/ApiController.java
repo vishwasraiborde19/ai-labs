@@ -329,7 +329,7 @@ public class ApiController {
 
     /** Small helper so the controller does not depend on AgentWorker internals for pretty JSON. */
     static final class AgentWorkerJson {
-        private static final com.fasterxml.jackson.databind.ObjectMapper M = new com.fasterxml.jackson.databind.ObjectMapper();
+        private static final tools.jackson.databind.ObjectMapper M = new tools.jackson.databind.ObjectMapper();
 
         static String pretty(Object o) {
             try {

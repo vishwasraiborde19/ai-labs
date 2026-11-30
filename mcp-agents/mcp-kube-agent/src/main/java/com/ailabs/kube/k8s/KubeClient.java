@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 import com.ailabs.kube.config.KubeProperties.Cluster;
 import com.ailabs.kube.http.HttpSupport;
 import com.ailabs.kube.http.HttpSupport.Resp;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The Kubernetes REST API of one cluster, authenticated with a bearer (service account) token.
@@ -122,7 +122,7 @@ public class KubeClient {
         try {
             JsonNode s = HttpSupport.JSON.readTree(msg);
             if (s != null && s.hasNonNull("message")) {
-                msg = s.path("message").asText();
+                msg = s.path("message").asString("");
             }
         } catch (Exception ignored) {
             // not JSON

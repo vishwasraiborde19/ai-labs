@@ -19,14 +19,15 @@ import com.ailabs.orchestrator.registry.AgentRegistry;
 import com.ailabs.orchestrator.run.RunContext;
 import com.ailabs.orchestrator.store.Audit;
 import com.ailabs.orchestrator.store.YamlFiles;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /** Saved chains ({@code chains.yml}) and running them step by step. */
 @Service
 public class ChainService {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 
     private final Path file;
@@ -38,7 +39,7 @@ public class ChainService {
         this.file = props.homeDir().resolve("chains.yml");
         this.worker = worker;
         this.registry = registry;
-        for (Chain c : YamlFiles.read(file, new TypeReference<List<Chain>>() {}, ArrayList::new)) chains.put(c.id, c);
+        for (Chain c : YamlFiles.read(file, new com.fasterxml.jackson.core.type.TypeReference<List<Chain>>() {}, ArrayList::new)) chains.put(c.id, c);
     }
 
     public synchronized List<Chain> list() {

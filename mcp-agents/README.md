@@ -7,7 +7,7 @@ tail logs, and watch metrics and alerts.
 | Component | Runs on | Stack | Port | Docs |
 |---|---|---|---|---|
 | [mcp-vm-worker-agent](mcp-vm-worker-agent/) | every VM | Python (FastMCP + uvicorn), systemd | `8765` | [README](mcp-vm-worker-agent/README.md) |
-| [mcp-vm-admin-agent](mcp-vm-admin-agent/) | your workstation / admin host | Java 21, Spring Boot | `8767` (loopback) | [README](mcp-vm-admin-agent/README.md) |
+| [mcp-vm-admin-agent](mcp-vm-admin-agent/) | your workstation / admin host | Java 25, Spring Boot | `8767` (loopback) | [README](mcp-vm-admin-agent/README.md) |
 
 The **worker** is a small agent on each VM with an MCP endpoint, a REST API and a token-management UI.
 The **admin** (control centre) holds the fleet list and one token per VM, and turns the workers'

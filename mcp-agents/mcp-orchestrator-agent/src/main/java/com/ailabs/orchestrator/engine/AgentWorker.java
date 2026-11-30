@@ -18,9 +18,10 @@ import com.ailabs.orchestrator.registry.AgentState;
 import com.ailabs.orchestrator.run.RunContext;
 import com.ailabs.orchestrator.store.Audit;
 import com.ailabs.orchestrator.systems.SystemsService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
 
 /**
  * Runs a task on one agent: an LLM loop whose tools are that agent's MCP tools, with the agent's standing
@@ -29,7 +30,8 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 @Service
 public class AgentWorker {
 
-    private static final ObjectMapper PRETTY = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    private static final ObjectMapper PRETTY = JsonMapper.builderWithJackson2Defaults()
+            .enable(SerializationFeature.INDENT_OUTPUT).build();
     private static final int UI_DETAIL = 6000;
 
     private final AgentRegistry registry;
@@ -133,7 +135,7 @@ public class AgentWorker {
     static String pretty(Object o) {
         try {
             return PRETTY.writeValueAsString(o);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return String.valueOf(o);
         }
     }

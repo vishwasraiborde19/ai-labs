@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import com.ailabs.kube.http.HttpSupport;
 import com.ailabs.kube.k8s.KubeObjects;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 class KubeObjectsTest {
 

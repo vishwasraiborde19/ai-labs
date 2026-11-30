@@ -1,6 +1,5 @@
 package com.ailabs.orchestrator.systems;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -22,8 +21,10 @@ import com.ailabs.orchestrator.mcp.McpTool;
 import com.ailabs.orchestrator.mcp.ToolCallResult;
 import com.ailabs.orchestrator.registry.AgentRegistry;
 import com.ailabs.orchestrator.registry.AgentSpec;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Links agents to the systems they work on. On every refresh it calls each online agent's list tools (no LLM)
@@ -34,7 +35,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class SystemsService {
 
     private static final Logger log = LoggerFactory.getLogger(SystemsService.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
     private static final Set<String> ENDPOINT_FIELDS = Set.of("apiServer", "url", "endpoint", "server");
 
     private final AgentRegistry registry;
@@ -104,7 +105,7 @@ public class SystemsService {
                     }
                     root = JSON.readTree(r.text());
                     listCache.put(p.listTool + p.listArgs, root);
-                } catch (IOException e) {
+                } catch (JacksonException e) {
                     problems.add(p.listTool + " did not return JSON");
                     continue;
                 } catch (RuntimeException e) {
@@ -118,7 +119,7 @@ public class SystemsService {
                 continue;
             }
             for (JsonNode item : items) {
-                ManagedSystem s = toSystem(agentId, p, item, previous.get(p.kind + "|" + item.path(p.nameField).asText()));
+                ManagedSystem s = toSystem(agentId, p, item, previous.get(p.kind + "|" + item.path(p.nameField).asString("")));
                 if (s != null) out.add(s);
             }
         }
@@ -139,26 +140,25 @@ public class SystemsService {
     private ManagedSystem toSystem(String agentId, SystemProbe p, JsonNode item, ManagedSystem prev) {
         if (!item.isObject()) return null;
         String field = p.nameField == null || p.nameField.isBlank() ? "name" : p.nameField;
-        String name = item.path(field).asText("");
+        String name = item.path(field).asString("");
         if (name.isBlank()) return null;
         String endpoint = null;
-        Boolean readOnly = item.has("readOnly") ? item.get("readOnly").asBoolean() : null;
+        Boolean readOnly = item.has("readOnly") ? item.get("readOnly").asBoolean(false) : null;
         Map<String, Object> details = new LinkedHashMap<>();
-        for (Iterator<Map.Entry<String, JsonNode>> it = item.fields(); it.hasNext(); ) {
-            Map.Entry<String, JsonNode> e = it.next();
+        for (Map.Entry<String, JsonNode> e : item.properties()) {
             String k = e.getKey();
             JsonNode v = e.getValue();
             if (k.equals(field) || k.equals("readOnly") || v.isNull()) continue;
-            if (endpoint == null && ENDPOINT_FIELDS.contains(k) && v.isTextual()) {
-                endpoint = v.asText();
+            if (endpoint == null && ENDPOINT_FIELDS.contains(k) && v.isString()) {
+                endpoint = v.asString("");
                 continue;
             }
-            details.put(k, v.isValueNode() ? v.asText() : v.toString());
+            details.put(k, v.isValueNode() ? v.asString("") : v.toString());
         }
         String status = "unknown", detail = null;
         Instant checked = null;
         if (p.stateField != null && item.hasNonNull(p.stateField)) {
-            status = item.get(p.stateField).asText();
+            status = item.get(p.stateField).asString("");
             checked = Instant.now();
         } else if (prev != null) {
             status = prev.status();
@@ -194,10 +194,10 @@ public class SystemsService {
             JsonNode n = JSON.readTree(text);
             List<String> parts = new ArrayList<>();
             for (String f : List.of("version", "user", "platform", "message")) {
-                if (n.hasNonNull(f) && !n.get(f).asText().isBlank()) parts.add(n.get(f).asText());
+                if (n.hasNonNull(f) && !n.get(f).asString("").isBlank()) parts.add(n.get(f).asString(""));
             }
             if (!parts.isEmpty()) return String.join(" · ", parts);
-        } catch (IOException | RuntimeException ignored) {
+        } catch (RuntimeException ignored) {
             // not JSON
         }
         return clip(text, 160);
