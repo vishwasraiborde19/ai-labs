@@ -143,6 +143,8 @@ create or paste.
   moves to a new address only when the old one is not online. Edits you make (group, notes, read-only) are kept.
 * A host you remove comes back within a minute while its agent runs.
 * `/register` and `/mcp` are the only paths other machines reach; the UI still answers this machine only.
+* The UI answers **every** user and service on this machine, and token-less workers trust its address. On a shared
+  machine, limit who can connect to ports 8767 and 8765 with a firewall rule (the lab's vm-agents playbook does).
 
 ## Sign-in
 

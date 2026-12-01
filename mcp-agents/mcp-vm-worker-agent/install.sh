@@ -232,9 +232,14 @@ if [ "$RUNNING" != "$VER" ]; then
   sudo journalctl -u $SERVICE -n 20 --no-pager || true
   exit 1
 fi
-code=$(curl -s $CURLK -o /dev/null -w '%{http_code}' "$URL/ui"); echo "UI: HTTP $code"
-EXPECT=401; [ "$AUTH" = network ] && EXPECT=200
-code=$(curl -s $CURLK -o /dev/null -w '%{http_code}' "$URL/api/info"); echo "REST without token: HTTP $code (expect $EXPECT)"
+EXPECT=401
+if [ "$AUTH" = network ]; then   # this machine is refused like any other, unless it is in the admin list
+  EXPECT=$(python3 -c 'import ipaddress,sys; me=ipaddress.ip_address("127.0.0.1")
+print(200 if any(me in ipaddress.ip_network(n.strip(), strict=False) for n in sys.argv[1].split(",") if n.strip()) else 403)' "$ADMIN_ALLOW")
+else
+  code=$(curl -s $CURLK -o /dev/null -w '%{http_code}' "$URL/ui"); echo "UI: HTTP $code"
+fi
+code=$(curl -s $CURLK -o /dev/null -w '%{http_code}' "$URL/api/info"); echo "REST from this machine without a token: HTTP $code (expect $EXPECT)"
 [ "$code" = "$EXPECT" ] || { echo "ERROR: unexpected answer from /api/info"; exit 1; }
 if [ -n "$BOOT_TOKEN" ]; then
   curl -fsS $CURLK -H "Authorization: Bearer $BOOT_TOKEN" "$URL/api/info" | head -c 300; echo
@@ -250,8 +255,8 @@ cat <<EOF
    UI:        $SCHEME://$IP:$PORT/ui   (from $ALLOW)
 EOF
 if [ "$AUTH" = network ]; then
-  echo "   Access:    NO TOKENS. Only $ADMIN_ALLOW and this machine may call it."
-  echo "   Registers: ${ADMIN_URL:-nowhere yet (curl -X POST '$SCHEME://127.0.0.1:$PORT/api/admin?ip=ADDRESS')}"
+  echo "   Access:    NO TOKENS. Only $ADMIN_ALLOW may call it."
+  echo "   Registers: ${ADMIN_URL:-nowhere yet (from an admin address: curl -X POST '$SCHEME://$IP:$PORT/api/admin?ip=ADDRESS')}"
 fi
 [ -n "$NEW_PW" ] && cat <<EOF
 

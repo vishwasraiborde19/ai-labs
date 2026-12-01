@@ -64,12 +64,14 @@ running under the old service name and directory until `install.sh` is run on it
 | Option | Env | |
 |---|---|---|
 | `--auth network` | `AGENT_AUTH` | default is `token` |
-| `--admin-allow LIST` | `AGENT_ADMIN_ALLOW` | addresses or CIDRs allowed to call; required. Loopback is always allowed |
+| `--admin-allow LIST` | `AGENT_ADMIN_ALLOW` | addresses or CIDRs allowed to call; required. Nothing else is, not even this machine |
 | `--admin-url URL` | `AGENT_ADMIN_URL` | control centre to register with |
 | `--register-interval S` | `AGENT_REGISTER_INTERVAL` | default 60 |
 
 * `/health` stays open; every other path answers allowed addresses only (403 otherwise). Requests sent by a web page
   of another site, or to a host name that is not this machine's, are refused too.
+* On the control centre's own machine every local user and service shares its address. Restrict who can open
+  connections to ports 8765 and 8767 there with a firewall rule (the lab playbook does).
 * The agent announces itself to `<admin>/register` at start and every interval, and keeps trying while the control
   centre is down. It does not search the network for it.
 * Send it a different control centre, which must be inside `--admin-allow`:

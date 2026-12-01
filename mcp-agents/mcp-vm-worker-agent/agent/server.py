@@ -7,8 +7,8 @@ mcp-vm-worker-agent: remote-ops agent for a VM, over MCP and REST.
   Token admin UI:         http://<host>:<port>/ui       admin password + network allowlist
   Health (no auth):       http://<host>:<port>/health
 
-AGENT_AUTH=network replaces tokens and the UI password with a source check: only this machine and the
-AGENT_ADMIN_ALLOW addresses are served, and the agent registers itself with the control centre.
+AGENT_AUTH=network replaces tokens and the UI password with a source check: only the AGENT_ADMIN_ALLOW
+addresses are served (not even this machine, unless listed), and the agent registers itself with the control centre.
 
 Tokens are stored hashed (sha256) in tokens.json; the plaintext is shown once, at creation.
 Every action is appended to audit.log, tagged with the name of the token that performed it.
@@ -57,7 +57,7 @@ from mcp.server.fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 FEATURES = ["fs", "pty"]  # optional APIs, advertised in /health and server_info
 BASE = Path(__file__).resolve().parent
 PLUGINS, JOBS = BASE / "plugins", BASE / "jobs"
@@ -85,7 +85,6 @@ AUTH_MODE = os.environ.get("AGENT_AUTH", "token").strip().lower()
 if AUTH_MODE not in ("token", "network"):
     raise SystemExit(f"AGENT_AUTH must be token or network, got '{AUTH_MODE}'")
 ADMIN_ALLOW = _nets(os.environ.get("AGENT_ADMIN_ALLOW", ""))
-LOOPBACK = _nets("127.0.0.0/8,::1/128")
 ADMIN_URL = os.environ.get("AGENT_ADMIN_URL", "").strip()
 ADMIN_PORT = 8767  # the control centre's default
 REGISTER_INTERVAL = max(5, int(os.environ.get("AGENT_REGISTER_INTERVAL", "60")))
@@ -358,8 +357,9 @@ def _ip_in(ip: str, nets: list) -> bool:
 
 
 def _trusted_ip(ip: str) -> bool:
-    """network mode: who may call without a token."""
-    return _ip_in(ip, LOOPBACK + ADMIN_ALLOW)
+    """network mode: who may call without a token. Not this machine, unless listed: any local user or
+    service could otherwise run commands as the agent's user."""
+    return _ip_in(ip, ADMIN_ALLOW)
 
 
 LOCAL_NAMES = {"localhost", socket.gethostname().lower(), socket.getfqdn().lower()}
@@ -1516,7 +1516,7 @@ def serve() -> None:
         except Exception as e:
             audit.info("PLUGIN load failed %s: %r", f.name, e)
     if AUTH_MODE == "network":
-        audit.info("WARNING: AGENT_AUTH=network, no tokens: serving loopback and %s only",
+        audit.info("WARNING: AGENT_AUTH=network, no tokens: serving %s only",
                    ",".join(str(n) for n in ADMIN_ALLOW) or "(no admin addresses set)")
         threading.Thread(target=REGISTRAR.run, name="register", daemon=True).start()
     elif admin_record() is None:
