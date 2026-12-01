@@ -74,7 +74,7 @@ sides.
 ```mermaid
 flowchart TD
     A["Request<br/>UI (/ui/api) or MCP (/mcp)"] --> B{"Auth"}
-    B -- "UI: loopback only,<br/>X-VM-Admin header" --> C
+    B -- "UI: loopback or ui.allow,<br/>X-VM-Admin header" --> C
     B -- "MCP: Bearer = mcp.token" --> C
     B -- fail --> X1["403 / 401 / 503"]
     C{"Host read-only?"} -- "yes and action writes" --> X2["Refused"]
@@ -214,7 +214,7 @@ host, token, schedule and alert. Details: [What survives a restart](mcp-vm-admin
 
 | From | To | Port | Auth |
 |---|---|---|---|
-| Browser on the admin host | control centre | `127.0.0.1:8767` | none (loopback only; use `ssh -L` from elsewhere) |
+| Browser | control centre | `8767` | none: this machine only (use `ssh -L`), plus any `ui.allow` networks |
 | Claude Code | control centre `/mcp` | `8767` | bearer `mcp.token` |
 | Control centre | worker `/api`, `/mcp` | `8765` | per-VM bearer token, scopes `rest` / `mcp` |
 | Claude Code (optional) | worker `/mcp` | `8765` | worker token, scope `mcp` |

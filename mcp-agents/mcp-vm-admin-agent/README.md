@@ -60,6 +60,7 @@ java -jar target/mcp-vm-admin-agent.jar          # UI: http://127.0.0.1:8767/ui
 | `VMADMIN_LOG_DIR` | `$VMADMIN_HOME/logs` | `admin.log`, `audit.log` |
 | `VMADMIN_HOST` / `VMADMIN_PORT` | `127.0.0.1` / `8767` | listen address |
 | `VMADMIN_REGISTER_ALLOW` | empty (off) | networks workers may register from (`vmadmin.registration.allow`) |
+| `VMADMIN_UI_ALLOW` | empty (this machine only) | networks that may open the UI **without sign-in** (`vmadmin.ui.allow`) |
 
 ## Install as a Linux service
 
@@ -81,6 +82,7 @@ it crashes. Run this on the admin host as your normal user (it uses sudo for sys
 | `--jar`, `--build` | `./target/mcp-vm-admin-agent.jar` | which jar to install |
 | `--java`, `--java-opts` | `java` on `PATH` | Java 25+; installs `openjdk-25-jre-headless` (apt) or `java-25-openjdk-headless` (dnf) if missing |
 | `--register-allow` | off | let workers register from these addresses/CIDRs; listens on all interfaces unless `--host` is given |
+| `--ui-allow` | none | open the UI **without sign-in** to these addresses/CIDRs; `none` closes it again |
 | `--no-mcp-token` | | don't generate `~/.vm-admin/mcp.token` |
 | `--import-from DIR` | | copy `fleet.yml`, `tokens.yml`, `schedules.yml`, `mcp.token`, `metrics/`, `state/` (and `config.yml`) into `--home`; skipped if `--home` already has a `fleet.yml` |
 
@@ -142,14 +144,15 @@ create or paste.
 * A heartbeat from a known address changes nothing. Hosts you added by hand are never altered. A registered host
   moves to a new address only when the old one is not online. Edits you make (group, notes, read-only) are kept.
 * A host you remove comes back within a minute while its agent runs.
-* `/register` and `/mcp` are the only paths other machines reach; the UI still answers this machine only.
+* `/register` and `/mcp` have their own checks; the UI answers this machine only unless you [open it](#sign-in).
 * The UI answers **every** user and service on this machine, and token-less workers trust its address. On a shared
   machine, limit who can connect to ports 8767 and 8765 with a firewall rule (the lab's vm-agents playbook does).
 
 ## Sign-in
 
 `vmadmin.ui.auth: none` is the default and the only mode built so far. There is no sign-in, so the
-control centre only answers requests from this machine; from elsewhere, use
+control centre only answers requests from this machine, unless `vmadmin.ui.allow` lists more addresses. **Those
+get full control of every host without any sign-in**, over plain HTTP. From elsewhere, otherwise, use
 `ssh -L 8767:127.0.0.1:8767 you@admin-host`. API calls must carry `X-VM-Admin: 1` (CSRF), and pages
 are served with a strict CSP.
 

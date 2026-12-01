@@ -13,6 +13,8 @@
 #     --java-opts "OPTS"    extra JVM options, e.g. "-Xmx512m"
 #     --no-mcp-token        don't generate ~/.vm-admin/mcp.token (MCP endpoint stays off)
 #     --register-allow LIST let agents register from these addresses/CIDRs (listens on all interfaces)
+#     --ui-allow LIST|none  open the UI, WITHOUT SIGN-IN, to these addresses/CIDRs (listens on all
+#                           interfaces); none: this machine only. Whoever is listed controls every host.
 #     --import-from DIR     copy hosts, tokens, schedules, metrics and state from an existing data dir
 #                           (e.g. ./.run from 'java -jar' runs) into --home; only when --home has no fleet.yml
 #
@@ -23,7 +25,7 @@ set -euo pipefail
 SRC=$(cd "$(dirname "$0")" && pwd)
 SERVICE=mcp-vm-admin-agent
 PORT=8767 BIND=127.0.0.1 DIR=$HOME/mcp-vm-admin-agent DATA=$HOME/.vm-admin
-JAR="" BUILD=0 JAVA="" JAVA_OPTS="" MCP=1 IMPORT="" REGISTER=""
+JAR="" BUILD=0 JAVA="" JAVA_OPTS="" MCP=1 IMPORT="" REGISTER="" UIALLOW=""
 while [ $# -gt 0 ]; do
   case $1 in
     --port) PORT=$2; shift 2 ;;
@@ -37,7 +39,8 @@ while [ $# -gt 0 ]; do
     --no-mcp-token) MCP=0; shift ;;
     --import-from) IMPORT=$2; shift 2 ;;
     --register-allow) REGISTER=$2; shift 2 ;;
-    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    --ui-allow) UIALLOW=$2; shift 2 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)"; exit 2 ;;
   esac
 done
@@ -45,13 +48,20 @@ done
 say() { printf '\n== %s\n' "$*"; }
 # kept from the installed service unless given again
 [ -n "$REGISTER" ] || REGISTER=$(sed -n 's/^Environment=VMADMIN_REGISTER_ALLOW=//p' /etc/systemd/system/$SERVICE.service 2>/dev/null || true)
-[ -n "$REGISTER" ] && [ -z "${BIND_SET:-}" ] && BIND=0.0.0.0
+[ -n "$UIALLOW" ] || UIALLOW=$(sed -n 's/^Environment=VMADMIN_UI_ALLOW=//p' /etc/systemd/system/$SERVICE.service 2>/dev/null || true)
+[ "$UIALLOW" = none ] && UIALLOW=""
+[ -n "$REGISTER$UIALLOW" ] && [ -z "${BIND_SET:-}" ] && BIND=0.0.0.0
 [ "$(id -u)" -ne 0 ] || { echo "Run as the normal user the control centre should run as (it uses sudo itself), not root."; exit 1; }
 sudo -n true 2>/dev/null || sudo -v || { echo "sudo is required."; exit 1; }
 case $BIND in
   127.*|::1|localhost) ;;
-  *) echo "NOTE: listening on $BIND. The UI has no sign-in, so it still answers only loopback clients"
-     echo "      (use an SSH tunnel). Reachable from other machines: /mcp (bearer token)${REGISTER:+ and /register from $REGISTER}." ;;
+  *) if [ -n "$UIALLOW" ]; then
+       echo "WARNING: the UI has NO SIGN-IN and is open to $UIALLOW: anyone there controls every host."
+     else
+       echo "NOTE: listening on $BIND. The UI has no sign-in, so it still answers only loopback clients"
+       echo "      (use an SSH tunnel)."
+     fi
+     echo "      Also reachable from other machines: /mcp (bearer token)${REGISTER:+ and /register from $REGISTER}." ;;
 esac
 
 # ------------------------------------------------------------------ java
@@ -185,6 +195,7 @@ Environment=VMADMIN_LOG_DIR=$DATA/logs
 Environment=VMADMIN_HOST=$BIND
 Environment=VMADMIN_PORT=$PORT
 Environment=VMADMIN_REGISTER_ALLOW=$REGISTER
+Environment=VMADMIN_UI_ALLOW=$UIALLOW
 ExecStart=$JAVA $JAVA_OPTS -jar $DIR/mcp-vm-admin-agent.jar
 SuccessExitStatus=143
 Restart=on-failure
@@ -200,9 +211,10 @@ sudo systemctl daemon-reload
 sudo systemctl enable -q $SERVICE
 sudo systemctl restart $SERVICE
 
-if [ -n "$REGISTER" ] && command -v ufw >/dev/null && sudo ufw status | grep -q "Status: active"; then
-  say "ufw: allow $REGISTER -> tcp/$PORT"
-  IFS=, read -ra nets <<<"$REGISTER"
+OPEN_TO=$(printf '%s,%s' "$REGISTER" "$UIALLOW" | tr ',' '\n' | sed '/^$/d' | sort -u | paste -sd, -)
+if [ -n "$OPEN_TO" ] && command -v ufw >/dev/null && sudo ufw status | grep -q "Status: active"; then
+  say "ufw: allow $OPEN_TO -> tcp/$PORT"
+  IFS=, read -ra nets <<<"$OPEN_TO"
   for n in "${nets[@]}"; do sudo ufw allow from "$n" to any port "$PORT" proto tcp >/dev/null; done
 fi
 
@@ -226,13 +238,18 @@ fi
 echo "UI: HTTP $(curl -s -o /dev/null -w '%{http_code}' "$URL/ui")"
 echo "MCP without token: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp") (expect 401, or 503 if MCP is off)"
 
+if [ -n "$UIALLOW" ]; then
+  OPEN_AT="http://$(hostname -I | awk '{print $1}'):$PORT/ui   (from $UIALLOW, NO SIGN-IN)"
+else
+  OPEN_AT="$URL/ui   (this machine only;
+             elsewhere: ssh -L $PORT:127.0.0.1:$PORT $USER@$(hostname))"
+fi
 cat <<EOF
 
 =====================================================================
  mcp-vm-admin-agent $VER is running
    Service:  $SERVICE   (journalctl -u $SERVICE -f)
-   UI:       $URL/ui   (this machine only;
-             elsewhere: ssh -L $PORT:127.0.0.1:$PORT $USER@$(hostname))
+   UI:       $OPEN_AT
    Data:     $DATA   (config.yml, fleet.yml, tokens.yml, schedules.yml, metrics/, state/, logs/)
    Hosts:    $( [ -f "$DATA/fleet.yml" ] && grep -c '^- name:' "$DATA/fleet.yml" || echo 0 ) configured; kept across restarts and upgrades
 EOF

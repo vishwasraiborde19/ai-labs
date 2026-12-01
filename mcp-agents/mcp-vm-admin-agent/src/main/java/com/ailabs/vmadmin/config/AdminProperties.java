@@ -15,7 +15,7 @@ public record AdminProperties(Ui ui, Mcp mcp, Vault vault, Status status, Guard 
                               Metrics metrics, Alerts alerts) {
 
     public AdminProperties {
-        ui = ui != null ? ui : new Ui(null);
+        ui = ui != null ? ui : new Ui(null, null);
         mcp = mcp != null ? mcp : new Mcp(null);
         status = status != null ? status : new Status(null, null);
         guard = guard != null ? guard : new Guard(null);
@@ -55,10 +55,11 @@ public record AdminProperties(Ui ui, Mcp mcp, Vault vault, Status status, Guard 
     }
 
     /**
-     * @param auth {@code none} (default): no sign-in, the UI accepts clients on this machine only
-     *             (use an SSH tunnel from elsewhere). {@code saml}: reserved, not built yet.
+     * @param auth  {@code none} (default): no sign-in. {@code saml}: reserved, not built yet.
+     * @param allow addresses or CIDRs besides this machine that may open the UI. Empty (default): this machine
+     *              only (use an SSH tunnel from elsewhere). Without sign-in, whoever is listed controls the fleet.
      */
-    public record Ui(String auth) {
+    public record Ui(String auth, List<String> allow) {
         public static final List<String> AUTH_MODES = List.of("none", "saml");
 
         public Ui {
@@ -66,6 +67,7 @@ public record AdminProperties(Ui ui, Mcp mcp, Vault vault, Status status, Guard 
             if (!AUTH_MODES.contains(auth)) {
                 throw new IllegalArgumentException("vmadmin.ui.auth must be one of " + AUTH_MODES + ", got '" + auth + "'");
             }
+            allow = allow != null ? allow.stream().map(String::trim).filter(s -> !s.isEmpty()).toList() : List.of();
         }
     }
 

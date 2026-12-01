@@ -2,7 +2,8 @@
 # (they go to ~/.vm-admin/fleet.yml) or hand-edit fleet.yml, see fleet.example.yml.
 vmadmin:
   ui:
-    auth: none            # none: no sign-in, this machine only (SSH tunnel from elsewhere) | saml: planned
+    auth: none            # none: no sign-in | saml: planned
+    # allow: [192.168.1.0/24]   # also serve these WITHOUT sign-in (full control of every host); default: this machine only
 
   # MCP endpoint (/mcp) for Claude Code. Off unless a token is configured (env: or path:, 24+ chars).
   mcp:
